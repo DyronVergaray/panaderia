@@ -1,14 +1,31 @@
 package panaderia.model.dao;
 
+/**
+ * VehiculoDAO.java
+ * ----------------
+ * Objeto de Acceso a Datos para la tabla Vehiculo.
+ * Gestiona todas las operaciones de base de datos sobre vehiculos:
+ * insertar, actualizar datos, cambiar estado, buscar por ID,
+ * listar todos, listar solo los disponibles y eliminar.
+ *
+ * El metodo listarDisponibles() es el que usa el admin al asignar
+ * recursos a un pedido aprobado, ya que solo muestra vehiculos
+ * con estado_vehiculo = "Disponible".
+ */
+
 import panaderia.model.db.ConnectionManager;
 import panaderia.model.entities.Vehiculo;
-
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
 public class VehiculoDAO {
 
+    /**
+     * Inserta un nuevo vehiculo en la base de datos.
+     * El estado inicial siempre es "Disponible".
+     * @return ID autogenerado del vehiculo, o -1 si fallo
+     */
     public int insertar(Vehiculo v) throws SQLException {
         String sql = "INSERT INTO Vehiculo (placa, marca, modelo, capacidad_carga, estado_vehiculo) "
                    + "VALUES (?, ?, ?, ?, ?)";
@@ -18,7 +35,7 @@ public class VehiculoDAO {
             ps.setString(2, v.getMarca());
             ps.setString(3, v.getModelo());
             ps.setBigDecimal(4, v.getCapacidadCarga());
-            ps.setString(5, Vehiculo.ESTADO_DISPONIBLE);
+            ps.setString(5, Vehiculo.ESTADO_DISPONIBLE); // siempre arranca disponible
             ps.executeUpdate();
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 if (rs.next()) return rs.getInt(1);
@@ -27,6 +44,10 @@ public class VehiculoDAO {
         return -1;
     }
 
+    /**
+     * Actualiza los datos del vehiculo (placa, marca, modelo, capacidad).
+     * No modifica el estado; para eso existe actualizarEstado().
+     */
     public void actualizar(Vehiculo v) throws SQLException {
         String sql = "UPDATE Vehiculo SET placa=?, marca=?, modelo=?, capacidad_carga=? "
                    + "WHERE id_vehiculo=?";
@@ -40,6 +61,11 @@ public class VehiculoDAO {
         }
     }
 
+    /**
+     * Cambia el estado de un vehiculo.
+     * Lo llama el AdminController (cambio manual: Disponible <-> En mantenimiento)
+     * y el PedidoController (cambio automatico: Disponible -> En ruta -> Disponible).
+     */
     public void actualizarEstado(int id, String estado) throws SQLException {
         String sql = "UPDATE Vehiculo SET estado_vehiculo = ? WHERE id_vehiculo = ?";
         try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
@@ -49,6 +75,11 @@ public class VehiculoDAO {
         }
     }
 
+    /**
+     * Busca un vehiculo por su ID.
+     * Usado para validar su estado antes de asignarlo a un pedido.
+     * @return Vehiculo encontrado, o null si no existe
+     */
     public Vehiculo buscarPorId(int id) throws SQLException {
         String sql = "SELECT * FROM Vehiculo WHERE id_vehiculo = ?";
         try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
@@ -60,6 +91,10 @@ public class VehiculoDAO {
         return null;
     }
 
+    /**
+     * Lista todos los vehiculos ordenados por placa.
+     * Lo usa el panel de gestion de vehiculos del admin.
+     */
     public List<Vehiculo> listarTodos() throws SQLException {
         List<Vehiculo> lista = new ArrayList<>();
         String sql = "SELECT * FROM Vehiculo ORDER BY placa";
@@ -70,6 +105,11 @@ public class VehiculoDAO {
         return lista;
     }
 
+    /**
+     * Lista solo los vehiculos con estado = "Disponible".
+     * Lo usa el PedidoController al mostrar el combo de vehiculos
+     * para asignar a un pedido aprobado.
+     */
     public List<Vehiculo> listarDisponibles() throws SQLException {
         List<Vehiculo> lista = new ArrayList<>();
         String sql = "SELECT * FROM Vehiculo WHERE estado_vehiculo = ? ORDER BY placa";
@@ -82,6 +122,10 @@ public class VehiculoDAO {
         return lista;
     }
 
+    /**
+     * Elimina un vehiculo por su ID.
+     * Solo debe llamarse si el vehiculo no tiene asignaciones activas.
+     */
     public void eliminar(int id) throws SQLException {
         String sql = "DELETE FROM Vehiculo WHERE id_vehiculo = ?";
         try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
@@ -90,6 +134,7 @@ public class VehiculoDAO {
         }
     }
 
+    /** Convierte una fila del ResultSet en un objeto Vehiculo. */
     private Vehiculo mapear(ResultSet rs) throws SQLException {
         return new Vehiculo(
             rs.getInt("id_vehiculo"),

@@ -1,5 +1,23 @@
 package panaderia.view.utils;
 
+/**
+ * ViewUtils.java
+ * --------------
+ * Clase de utilidades para la interfaz grafica de usuario.
+ * Centraliza la creacion de componentes Swing con el estilo visual
+ * de la aplicacion (paleta de colores de panaderia: marrones, beige y crema).
+ *
+ * Provee metodos estaticos para:
+ *   - Crear botones con estilos predefinidos (primario, secundario, peligro, exito).
+ *   - Crear labels con jerarquia tipografica (titulo, subtitulo, normal).
+ *   - Crear campos de texto y contrasena con borde consistente.
+ *   - Estilizar JTable con filas alternadas y header de fondo oscuro.
+ *     IMPORTANTE: usa un DefaultRenderer propio en el header para que
+ *     el Look & Feel del sistema operativo no sobreescriba los colores.
+ *   - Crear paneles con el color de fondo de la aplicacion.
+ *   - Mostrar dialogos de error, exito y confirmacion.
+ */
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -8,19 +26,19 @@ import java.awt.*;
 
 public class ViewUtils {
 
-    // ── Paleta de colores ─────────────────────────────────────────────────────
-    public static final Color COLOR_PRIMARIO     = new Color(139, 90, 43);
-    public static final Color COLOR_SECUNDARIO   = new Color(212, 163, 115);
-    public static final Color COLOR_FONDO        = new Color(252, 248, 240);
-    public static final Color COLOR_TEXTO        = new Color(50, 30, 10);
-    public static final Color COLOR_EXITO        = new Color(60, 140, 70);
-    public static final Color COLOR_PELIGRO      = new Color(180, 40, 40);
-    public static final Color COLOR_ADVERTENCIA  = new Color(200, 140, 0);
-    public static final Color COLOR_TABLA_HEADER = new Color(60, 35, 10);   // marrón muy oscuro
-    public static final Color COLOR_TABLA_FILA1  = new Color(252, 248, 240);
-    public static final Color COLOR_TABLA_FILA2  = new Color(240, 230, 215);
+    // ── Paleta de colores de la aplicacion ────────────────────────────────────
+    public static final Color COLOR_PRIMARIO     = new Color(139, 90, 43);   // marron panaderia
+    public static final Color COLOR_SECUNDARIO   = new Color(212, 163, 115); // beige/trigo
+    public static final Color COLOR_FONDO        = new Color(252, 248, 240); // crema suave
+    public static final Color COLOR_TEXTO        = new Color(50, 30, 10);    // marron oscuro
+    public static final Color COLOR_EXITO        = new Color(60, 140, 70);   // verde
+    public static final Color COLOR_PELIGRO      = new Color(180, 40, 40);   // rojo
+    public static final Color COLOR_ADVERTENCIA  = new Color(200, 140, 0);   // naranja
+    public static final Color COLOR_TABLA_HEADER = new Color(60, 35, 10);    // marron muy oscuro para header
+    public static final Color COLOR_TABLA_FILA1  = new Color(252, 248, 240); // fila par
+    public static final Color COLOR_TABLA_FILA2  = new Color(240, 230, 215); // fila impar
 
-    // ── Fuentes ───────────────────────────────────────────────────────────────
+    // ── Fuentes de la aplicacion ──────────────────────────────────────────────
     public static final Font FUENTE_TITULO  = new Font("Segoe UI", Font.BOLD, 22);
     public static final Font FUENTE_SUBTIT  = new Font("Segoe UI", Font.BOLD, 15);
     public static final Font FUENTE_NORMAL  = new Font("Segoe UI", Font.PLAIN, 13);
@@ -29,6 +47,7 @@ public class ViewUtils {
 
     // ── Botones ───────────────────────────────────────────────────────────────
 
+    /** Boton principal: fondo marron oscuro, texto blanco. Para acciones principales. */
     public static JButton botonPrimario(String texto) {
         JButton btn = new JButton(texto);
         btn.setFont(FUENTE_BOTON);
@@ -41,6 +60,7 @@ public class ViewUtils {
         return btn;
     }
 
+    /** Boton secundario: fondo beige, texto oscuro. Para acciones auxiliares como Editar o Cancelar. */
     public static JButton botonSecundario(String texto) {
         JButton btn = new JButton(texto);
         btn.setFont(FUENTE_BOTON);
@@ -53,6 +73,7 @@ public class ViewUtils {
         return btn;
     }
 
+    /** Boton de peligro: fondo rojo, texto blanco. Para acciones destructivas como Eliminar o Rechazar. */
     public static JButton botonPeligro(String texto) {
         JButton btn = new JButton(texto);
         btn.setFont(FUENTE_BOTON);
@@ -65,6 +86,7 @@ public class ViewUtils {
         return btn;
     }
 
+    /** Boton de exito: fondo verde, texto blanco. Para acciones positivas como Aprobar o Guardar. */
     public static JButton botonExito(String texto) {
         JButton btn = new JButton(texto);
         btn.setFont(FUENTE_BOTON);
@@ -79,6 +101,7 @@ public class ViewUtils {
 
     // ── Labels ────────────────────────────────────────────────────────────────
 
+    /** Label de titulo: fuente grande y negrita en color primario. */
     public static JLabel labelTitulo(String texto) {
         JLabel lbl = new JLabel(texto);
         lbl.setFont(FUENTE_TITULO);
@@ -86,6 +109,7 @@ public class ViewUtils {
         return lbl;
     }
 
+    /** Label de subtitulo: fuente mediana y negrita en color de texto oscuro. */
     public static JLabel labelSubtitulo(String texto) {
         JLabel lbl = new JLabel(texto);
         lbl.setFont(FUENTE_SUBTIT);
@@ -93,6 +117,7 @@ public class ViewUtils {
         return lbl;
     }
 
+    /** Label normal: fuente estandar en color de texto oscuro. */
     public static JLabel label(String texto) {
         JLabel lbl = new JLabel(texto);
         lbl.setFont(FUENTE_NORMAL);
@@ -102,6 +127,7 @@ public class ViewUtils {
 
     // ── Campos de texto ───────────────────────────────────────────────────────
 
+    /** Campo de texto con borde en color secundario y padding interno. */
     public static JTextField campoTexto(int cols) {
         JTextField tf = new JTextField(cols);
         tf.setFont(FUENTE_NORMAL);
@@ -112,6 +138,7 @@ public class ViewUtils {
         return tf;
     }
 
+    /** Campo de contrasena con el mismo estilo que campoTexto(). */
     public static JPasswordField campoPassword(int cols) {
         JPasswordField pf = new JPasswordField(cols);
         pf.setFont(FUENTE_NORMAL);
@@ -122,6 +149,7 @@ public class ViewUtils {
         return pf;
     }
 
+    /** Area de texto multilinea con ajuste de palabras activado. */
     public static JTextArea areaTexto(int filas, int cols) {
         JTextArea ta = new JTextArea(filas, cols);
         ta.setFont(FUENTE_NORMAL);
@@ -133,6 +161,15 @@ public class ViewUtils {
 
     // ── Tabla ─────────────────────────────────────────────────────────────────
 
+    /**
+     * Aplica el estilo visual de la aplicacion a una JTable.
+     * Caracteristicas:
+     *   - Filas alternadas en tonos crema para mejor legibilidad.
+     *   - Header con fondo marron muy oscuro y texto blanco.
+     *   - El renderer del header se sobreescribe con uno propio para que
+     *     el Look & Feel del sistema operativo no cambie los colores.
+     *   - Seleccion en color beige con texto oscuro.
+     */
     public static void estilizarTabla(JTable tabla) {
         tabla.setFont(FUENTE_NORMAL);
         tabla.setRowHeight(28);
@@ -143,7 +180,7 @@ public class ViewUtils {
         tabla.setShowGrid(true);
         tabla.setFillsViewportHeight(true);
 
-        // Renderer propio del header para que el L&F no lo sobreescriba
+        // Renderer propio del header para garantizar fondo oscuro independiente del L&F
         JTableHeader header = tabla.getTableHeader();
         header.setReorderingAllowed(false);
         header.setDefaultRenderer(new DefaultTableCellRenderer() {
@@ -153,7 +190,7 @@ public class ViewUtils {
                 JLabel lbl = (JLabel) super.getTableCellRendererComponent(
                         t, val, sel, foc, row, col);
                 lbl.setFont(FUENTE_SUBTIT);
-                lbl.setBackground(COLOR_TABLA_HEADER);  // marrón muy oscuro
+                lbl.setBackground(COLOR_TABLA_HEADER); // marron muy oscuro
                 lbl.setForeground(Color.WHITE);
                 lbl.setOpaque(true);
                 lbl.setBorder(BorderFactory.createCompoundBorder(
@@ -165,7 +202,7 @@ public class ViewUtils {
             }
         });
 
-        // Filas alternadas
+        // Renderer de filas con alternancia de colores
         tabla.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object val,
@@ -173,6 +210,7 @@ public class ViewUtils {
                 Component c = super.getTableCellRendererComponent(
                         t, val, sel, foc, row, col);
                 if (!sel) {
+                    // Filas pares e impares con colores distintos
                     c.setBackground(row % 2 == 0 ? COLOR_TABLA_FILA1 : COLOR_TABLA_FILA2);
                     c.setForeground(COLOR_TEXTO);
                 }
@@ -182,24 +220,31 @@ public class ViewUtils {
         });
     }
 
-    // ── Panel con fondo ───────────────────────────────────────────────────────
+    // ── Panel ─────────────────────────────────────────────────────────────────
 
+    /** Crea un JPanel con el color de fondo crema de la aplicacion. */
     public static JPanel panelFondo() {
         JPanel p = new JPanel();
         p.setBackground(COLOR_FONDO);
         return p;
     }
 
-    // ── Mensajes ─────────────────────────────────────────────────────────────
+    // ── Dialogos de mensajes ──────────────────────────────────────────────────
 
+    /** Muestra un dialogo de error con icono rojo. */
     public static void mostrarError(Component padre, String mensaje) {
         JOptionPane.showMessageDialog(padre, mensaje, "Error", JOptionPane.ERROR_MESSAGE);
     }
 
+    /** Muestra un dialogo de exito con icono informativo. */
     public static void mostrarExito(Component padre, String mensaje) {
-        JOptionPane.showMessageDialog(padre, mensaje, "Éxito", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(padre, mensaje, "Exito", JOptionPane.INFORMATION_MESSAGE);
     }
 
+    /**
+     * Muestra un dialogo de confirmacion con botones Si/No.
+     * @return true si el usuario selecciona "Si"
+     */
     public static boolean confirmar(Component padre, String mensaje) {
         return JOptionPane.showConfirmDialog(padre, mensaje, "Confirmar",
                 JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
@@ -207,6 +252,7 @@ public class ViewUtils {
 
     // ── Separador ─────────────────────────────────────────────────────────────
 
+    /** Crea un separador horizontal en color beige para organizar paneles de botones. */
     public static JSeparator separador() {
         JSeparator sep = new JSeparator();
         sep.setForeground(COLOR_SECUNDARIO);

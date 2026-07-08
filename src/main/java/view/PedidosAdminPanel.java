@@ -1,10 +1,26 @@
 package panaderia.view;
 
+/**
+ * PedidosAdminPanel.java
+ * ----------------------
+ * Panel de gestion de pedidos del administrador.
+ * Muestra todos los pedidos del sistema con filtro por estado y
+ * permite ejecutar las acciones del flujo de vida de cada pedido.
+ *
+ * Acciones disponibles:
+ *   - Ver planeacion    : abre el PlaneacionDialog para ver/editar las materias del pedido.
+ *   - Rechazar pedido   : solo si esta en "Por aprobar". Accion irreversible.
+ *   - Aprobar pedido    : valida planeacion y stock, descuenta stock y aprueba.
+ *   - Asignar recursos  : asigna conductor y vehiculo a un pedido "Aprobado".
+ *   - Marcar entregado  : libera conductor y vehiculo al completar la entrega.
+ *
+ * El filtro del ComboBox incluye todos los estados posibles incluyendo "Rechazado".
+ */
+
 import panaderia.controller.AdminController;
 import panaderia.controller.PedidoController;
 import panaderia.model.entities.*;
 import panaderia.view.utils.ViewUtils;
-
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
@@ -26,19 +42,21 @@ public class PedidosAdminPanel extends JPanel {
 
     public PedidosAdminPanel() {
         initComponents();
-        cargarPedidos();
+        cargarPedidos(); // cargar todos los pedidos al abrir el panel
     }
 
+    /** Construye la barra de filtro, la tabla y los botones de accion. */
     private void initComponents() {
         setLayout(new BorderLayout(0, 10));
         setBackground(ViewUtils.COLOR_FONDO);
         setBorder(new EmptyBorder(16, 16, 16, 16));
 
-        // ── Barra superior ────────────────────────────────────────────────────
+        // ── Barra superior con filtro por estado ──────────────────────────────
         JPanel pTop = ViewUtils.panelFondo();
         pTop.setLayout(new FlowLayout(FlowLayout.LEFT, 8, 0));
         pTop.add(ViewUtils.labelSubtitulo("Pedidos  —  Filtro:"));
 
+        // ComboBox con todos los estados posibles del pedido
         cmbFiltro = new JComboBox<>(new String[]{
             "Todos",
             PedidoGestion.ESTADO_POR_APROBAR,
@@ -55,7 +73,7 @@ public class PedidosAdminPanel extends JPanel {
         pTop.add(btnRefrescar);
         add(pTop, BorderLayout.NORTH);
 
-        // ── Tabla ─────────────────────────────────────────────────────────────
+        // ── Tabla de pedidos (no editable) ────────────────────────────────────
         String[] cols = {"#", "Cliente", "Fecha pedido", "Fecha entrega", "Hora", "Tiempo", "Estado"};
         modeloPedidos = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
@@ -67,13 +85,13 @@ public class PedidosAdminPanel extends JPanel {
         tablaPedidos.getColumnModel().getColumn(6).setPreferredWidth(110);
         add(new JScrollPane(tablaPedidos), BorderLayout.CENTER);
 
-        // ── Botones de acción ─────────────────────────────────────────────────
+        // ── Botones de accion ─────────────────────────────────────────────────
         JPanel pBotones = ViewUtils.panelFondo();
         pBotones.setLayout(new FlowLayout(FlowLayout.RIGHT, 8, 0));
 
         btnVerPlaneacion   = ViewUtils.botonSecundario("Ver planeacion");
-        btnRechazar        = ViewUtils.botonPeligro("✖ Rechazar pedido");
-        btnAprobar         = ViewUtils.botonExito("✔ Aprobar pedido");
+        btnRechazar        = ViewUtils.botonPeligro("Rechazar pedido");
+        btnAprobar         = ViewUtils.botonExito("Aprobar pedido");
         btnAsignarRecursos = ViewUtils.botonPrimario("Asignar conductor/vehiculo");
         btnMarcarEntregado = ViewUtils.botonExito("Marcar como entregado");
 
@@ -85,7 +103,7 @@ public class PedidosAdminPanel extends JPanel {
         add(pBotones, BorderLayout.SOUTH);
 
         // ── Listeners ─────────────────────────────────────────────────────────
-        cmbFiltro.addActionListener(e -> cargarPedidos());
+        cmbFiltro.addActionListener(e -> cargarPedidos());   // refiltrar al cambiar estado
         btnRefrescar.addActionListener(e -> cargarPedidos());
         btnAprobar.addActionListener(e -> aprobarPedido());
         btnRechazar.addActionListener(e -> rechazarPedido());
@@ -94,6 +112,10 @@ public class PedidosAdminPanel extends JPanel {
         btnVerPlaneacion.addActionListener(e -> verPlaneacion());
     }
 
+    /**
+     * Carga los pedidos segun el filtro seleccionado en el ComboBox.
+     * Si el filtro es "Todos", carga todos los pedidos sin restriccion.
+     */
     private void cargarPedidos() {
         try {
             String filtro = (String) cmbFiltro.getSelectedItem();
@@ -118,6 +140,10 @@ public class PedidosAdminPanel extends JPanel {
         }
     }
 
+    /**
+     * Obtiene el ID del pedido en la fila seleccionada de la tabla.
+     * Muestra error y devuelve -1 si no hay ninguna fila seleccionada.
+     */
     private int getIdPedidoSeleccionado() {
         int fila = tablaPedidos.getSelectedRow();
         if (fila < 0) {
@@ -127,10 +153,16 @@ public class PedidosAdminPanel extends JPanel {
         return (int) modeloPedidos.getValueAt(fila, 0);
     }
 
+    /**
+     * Abre un dialogo para que el admin ingrese fecha, hora y tiempo estimado,
+     * luego llama al controlador para validar stock y aprobar el pedido.
+     * Si hay stock insuficiente, muestra el detalle de las materias que faltan.
+     */
     private void aprobarPedido() {
         int idPedido = getIdPedidoSeleccionado();
         if (idPedido < 0) return;
 
+        // Formulario para ingresar los datos de entrega
         JTextField txtFecha  = ViewUtils.campoTexto(12);
         JTextField txtHora   = ViewUtils.campoTexto(8);
         JSpinner   spnTiempo = new JSpinner(new SpinnerNumberModel(30, 1, 1440, 5));
@@ -168,6 +200,10 @@ public class PedidosAdminPanel extends JPanel {
         }
     }
 
+    /**
+     * Solicita confirmacion y rechaza el pedido seleccionado.
+     * El controlador verifica que el pedido este en "Por aprobar".
+     */
     private void rechazarPedido() {
         int idPedido = getIdPedidoSeleccionado();
         if (idPedido < 0) return;
@@ -188,6 +224,10 @@ public class PedidosAdminPanel extends JPanel {
         }
     }
 
+    /**
+     * Muestra combos con conductores y vehiculos disponibles para asignar
+     * al pedido seleccionado. El controlador valida que el pedido este "Aprobado".
+     */
     private void asignarRecursos() {
         int idPedido = getIdPedidoSeleccionado();
         if (idPedido < 0) return;
@@ -235,6 +275,10 @@ public class PedidosAdminPanel extends JPanel {
         }
     }
 
+    /**
+     * Marca el pedido seleccionado como entregado tras confirmacion del admin.
+     * Libera automaticamente el conductor y el vehiculo asignados.
+     */
     private void marcarEntregado() {
         int idPedido = getIdPedidoSeleccionado();
         if (idPedido < 0) return;
@@ -252,6 +296,10 @@ public class PedidosAdminPanel extends JPanel {
         }
     }
 
+    /**
+     * Abre el PlaneacionDialog para ver y editar las materias primas
+     * planificadas del pedido seleccionado.
+     */
     private void verPlaneacion() {
         int idPedido = getIdPedidoSeleccionado();
         if (idPedido < 0) return;

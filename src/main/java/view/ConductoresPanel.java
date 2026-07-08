@@ -1,9 +1,27 @@
 package panaderia.view;
 
+/**
+ * ConductoresPanel.java
+ * ---------------------
+ * Panel de gestion de conductores dentro del AdminFrame.
+ *
+ * Funcionalidades:
+ *   - Tabla con todos los conductores y su disponibilidad actual.
+ *   - Boton para agregar un nuevo conductor (siempre inicia como "Disponible").
+ *   - Boton para editar datos personales de un conductor existente.
+ *   - Boton para eliminar un conductor.
+ *   - Boton "Disponible": cambia la disponibilidad a "Disponible" (para reactivar
+ *     un conductor marcado como "No disponible").
+ *   - Boton "No disponible": marca al conductor como inactivo temporalmente
+ *     (por enfermedad u otra razon).
+ *   - Regla de negocio: si el conductor esta "Ocupado" en una entrega activa,
+ *     el admin NO puede cambiarlo manualmente; el sistema lo libera al entregar.
+ *   - Boton "Refrescar" para recargar la tabla desde la base de datos.
+ */
+
 import panaderia.controller.AdminController;
 import panaderia.model.entities.Conductor;
 import panaderia.view.utils.ViewUtils;
-
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
@@ -24,14 +42,16 @@ public class ConductoresPanel extends JPanel {
         cargarDatos();
     }
 
+    /** Construye la tabla y los botones de gestion de conductores. */
     private void initComponents() {
         setLayout(new BorderLayout(0, 10));
         setBackground(ViewUtils.COLOR_FONDO);
         setBorder(new EmptyBorder(16, 16, 16, 16));
 
-        add(ViewUtils.labelSubtitulo("Gestión de Conductores"), BorderLayout.NORTH);
+        add(ViewUtils.labelSubtitulo("Gestion de Conductores"), BorderLayout.NORTH);
 
-        String[] cols = {"ID", "Nombre", "Apellido", "Apellido 2", "Teléfono", "Disponibilidad"};
+        // Tabla de conductores (no editable directamente)
+        String[] cols = {"ID", "Nombre", "Apellido", "Apellido 2", "Telefono", "Disponibilidad"};
         modelo = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -40,10 +60,12 @@ public class ConductoresPanel extends JPanel {
         tabla.getColumnModel().getColumn(0).setMaxWidth(40);
         add(new JScrollPane(tabla), BorderLayout.CENTER);
 
+        // Panel de botones
         JPanel pBotones = ViewUtils.panelFondo();
         pBotones.setLayout(new FlowLayout(FlowLayout.RIGHT, 8, 0));
 
         btnNoDisponible = ViewUtils.botonPeligro("No disponible");
+        // Boton de refrescar para recargar desde BD
         JButton btnRefrescar = ViewUtils.botonSecundario("Refrescar");
         btnRefrescar.addActionListener(e -> cargarDatos());
         btnDisponible   = ViewUtils.botonExito("Disponible");
@@ -67,6 +89,7 @@ public class ConductoresPanel extends JPanel {
         btnNoDisponible.addActionListener(e -> cambiarDisponibilidad(Conductor.DISP_NO_DISPONIBLE));
     }
 
+    /** Carga todos los conductores desde la base de datos y los muestra en la tabla. */
     private void cargarDatos() {
         try {
             List<Conductor> lista = ctrl.listarConductores();
@@ -82,12 +105,17 @@ public class ConductoresPanel extends JPanel {
         }
     }
 
+    /**
+     * Abre un dialogo para agregar un nuevo conductor o editar uno existente.
+     * Si existente es null, el dialogo es para agregar; si tiene datos, para editar.
+     */
     private void dialogoConductor(Conductor existente) {
         JTextField txtNombre   = ViewUtils.campoTexto(16);
         JTextField txtApellido = ViewUtils.campoTexto(16);
         JTextField txtApell2   = ViewUtils.campoTexto(16);
         JTextField txtTel      = ViewUtils.campoTexto(12);
 
+        // Pre-cargar datos si es una edicion
         if (existente != null) {
             txtNombre.setText(existente.getPrimerNombre());
             txtApellido.setText(existente.getPrimerApellido());
@@ -100,7 +128,7 @@ public class ConductoresPanel extends JPanel {
         dlg.add(ViewUtils.label("Primer nombre *")); dlg.add(txtNombre);
         dlg.add(ViewUtils.label("Primer apellido *")); dlg.add(txtApellido);
         dlg.add(ViewUtils.label("Segundo apellido")); dlg.add(txtApell2);
-        dlg.add(ViewUtils.label("Teléfono")); dlg.add(txtTel);
+        dlg.add(ViewUtils.label("Telefono")); dlg.add(txtTel);
 
         String titulo = existente == null ? "Agregar conductor" : "Editar conductor";
         int res = JOptionPane.showConfirmDialog(this, dlg, titulo,
@@ -125,11 +153,12 @@ public class ConductoresPanel extends JPanel {
         }
     }
 
+    /** Obtiene el conductor de la fila seleccionada y abre el dialogo de edicion. */
     private void editarConductor() {
         int fila = tabla.getSelectedRow();
         if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un conductor."); return; }
         Conductor c = new Conductor(
-            (int) modelo.getValueAt(fila, 0),
+            (int)    modelo.getValueAt(fila, 0),
             (String) modelo.getValueAt(fila, 1),
             (String) modelo.getValueAt(fila, 2),
             (String) modelo.getValueAt(fila, 3),
@@ -139,6 +168,7 @@ public class ConductoresPanel extends JPanel {
         dialogoConductor(c);
     }
 
+    /** Elimina el conductor seleccionado tras confirmacion del admin. */
     private void eliminarConductor() {
         int fila = tabla.getSelectedRow();
         if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un conductor."); return; }
@@ -151,6 +181,10 @@ public class ConductoresPanel extends JPanel {
         }
     }
 
+    /**
+     * Cambia la disponibilidad del conductor seleccionado.
+     * El controlador bloquea el cambio si el conductor esta "Ocupado" en una entrega.
+     */
     private void cambiarDisponibilidad(String disponibilidad) {
         int fila = tabla.getSelectedRow();
         if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un conductor."); return; }

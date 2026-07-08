@@ -1,9 +1,21 @@
 package panaderia.model.dao;
 
+/**
+ * CarritoDAO.java
+ * ---------------
+ * Objeto de Acceso a Datos para las tablas Carrito y Carrito_Objetos.
+ * Gestiona todo lo relacionado con el carrito de compras del cliente:
+ *   - Crear un carrito nuevo (al registrar un cliente o confirmar un pedido).
+ *   - Obtener el carrito activo del cliente.
+ *   - Cerrar el carrito cuando se confirma un pedido.
+ *   - Agregar, actualizar y eliminar items del carrito.
+ *   - Recalcular automaticamente el precio total al modificar items.
+ *   - Vaciar todos los items del carrito.
+ */
+
 import panaderia.model.db.ConnectionManager;
 import panaderia.model.entities.Carrito;
 import panaderia.model.entities.CarritoObjeto;
-
 import java.math.BigDecimal;
 import java.sql.*;
 import java.util.ArrayList;
@@ -11,6 +23,11 @@ import java.util.List;
 
 public class CarritoDAO {
 
+    /**
+     * Crea un nuevo carrito en estado "activo" para el cliente.
+     * Se llama al registrar un cliente o al confirmar un pedido.
+     * @return ID del carrito creado, o -1 si fallo
+     */
     public int crear(int idCliente) throws SQLException {
         String sql = "INSERT INTO Carrito (id_cliente, estado, precio_total) "
                    + "VALUES (?, 'activo', 0.00)";
@@ -25,6 +42,11 @@ public class CarritoDAO {
         return -1;
     }
 
+    /**
+     * Obtiene el carrito en estado "activo" del cliente.
+     * Cada cliente tiene exactamente un carrito activo a la vez.
+     * @return Carrito activo, o null si no existe
+     */
     public Carrito obtenerActivoPorCliente(int idCliente) throws SQLException {
         String sql = "SELECT * FROM Carrito WHERE id_cliente = ? AND estado = 'activo'";
         try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
@@ -36,6 +58,9 @@ public class CarritoDAO {
         return null;
     }
 
+    /**
+     * Obtiene un carrito por su ID, independientemente del estado.
+     */
     public Carrito obtenerPorId(int idCarrito) throws SQLException {
         String sql = "SELECT * FROM Carrito WHERE id_carrito = ?";
         try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
@@ -47,6 +72,10 @@ public class CarritoDAO {
         return null;
     }
 
+    /**
+     * Cambia el estado del carrito a "cerrado".
+     * Se llama cuando el cliente confirma un pedido.
+     */
     public void cerrar(int idCarrito) throws SQLException {
         String sql = "UPDATE Carrito SET estado = 'cerrado' WHERE id_carrito = ?";
         try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
@@ -55,6 +84,10 @@ public class CarritoDAO {
         }
     }
 
+    /**
+     * Actualiza manualmente el precio total del carrito.
+     * Se usa al vaciarlo (establece 0.00).
+     */
     public void actualizarTotal(int idCarrito, BigDecimal total) throws SQLException {
         String sql = "UPDATE Carrito SET precio_total = ? WHERE id_carrito = ?";
         try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
@@ -64,6 +97,7 @@ public class CarritoDAO {
         }
     }
 
+    /** Convierte una fila del ResultSet en un objeto Carrito. */
     private Carrito mapear(ResultSet rs) throws SQLException {
         return new Carrito(
             rs.getInt("id_carrito"),
@@ -73,16 +107,22 @@ public class CarritoDAO {
         );
     }
 
-    // ── Objetos del carrito ──────────────────────────────────────────────────
+    // ── Objetos del carrito (tabla Carrito_Objetos) ───────────────────────────
 
+    /**
+     * Agrega un producto al carrito. Si el producto ya existe en el carrito,
+     * acumula la cantidad en lugar de crear un registro duplicado.
+     * Recalcula el total del carrito al finalizar.
+     */
     public void agregarObjeto(CarritoObjeto obj) throws SQLException {
-        // Si ya existe el producto en el carrito, suma la cantidad
         CarritoObjeto existente = buscarObjetoPorProducto(obj.getIdCarrito(), obj.getIdProducto());
         if (existente != null) {
+            // El producto ya esta en el carrito: sumar cantidades y recalcular precio de linea
             int nuevaCant = existente.getCantidad() + obj.getCantidad();
             BigDecimal nuevoPrecio = obj.getPrecioUnitario().multiply(BigDecimal.valueOf(nuevaCant));
             actualizarCantidadObjeto(existente.getIdObjetoCarrito(), nuevaCant, nuevoPrecio);
         } else {
+            // El producto es nuevo en el carrito: insertar registro
             String sql = "INSERT INTO Carrito_Objetos "
                        + "(id_producto, id_carrito, cantidad, precio) VALUES (?, ?, ?, ?)";
             try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
@@ -93,9 +133,13 @@ public class CarritoDAO {
                 ps.executeUpdate();
             }
         }
+        // Recalcular el total del carrito sumando todos sus items
         recalcularTotal(obj.getIdCarrito());
     }
 
+    /**
+     * Elimina un item especifico del carrito y recalcula el total.
+     */
     public void eliminarObjeto(int idObjetoCarrito, int idCarrito) throws SQLException {
         String sql = "DELETE FROM Carrito_Objetos WHERE id_objeto_carrito = ?";
         try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
@@ -105,6 +149,10 @@ public class CarritoDAO {
         recalcularTotal(idCarrito);
     }
 
+    /**
+     * Lista todos los items del carrito con datos del producto (via JOIN).
+     * Incluye nombre del producto y precio unitario para mostrar en la vista.
+     */
     public List<CarritoObjeto> listarObjetosPorCarrito(int idCarrito) throws SQLException {
         List<CarritoObjeto> lista = new ArrayList<>();
         String sql = "SELECT co.*, p.nombre_producto, p.precio_unitario "
@@ -131,6 +179,10 @@ public class CarritoDAO {
         return lista;
     }
 
+    /**
+     * Busca si ya existe un item con ese producto en el carrito.
+     * Se usa internamente en agregarObjeto para detectar duplicados.
+     */
     private CarritoObjeto buscarObjetoPorProducto(int idCarrito, int idProducto) throws SQLException {
         String sql = "SELECT co.*, p.precio_unitario FROM Carrito_Objetos co "
                    + "JOIN Producto p ON co.id_producto = p.id_producto "
@@ -155,6 +207,10 @@ public class CarritoDAO {
         return null;
     }
 
+    /**
+     * Actualiza la cantidad y el precio de un item existente en el carrito.
+     * Se llama cuando el cliente agrega mas unidades de un producto ya en el carrito.
+     */
     private void actualizarCantidadObjeto(int id, int cantidad, BigDecimal precio) throws SQLException {
         String sql = "UPDATE Carrito_Objetos SET cantidad = ?, precio = ? WHERE id_objeto_carrito = ?";
         try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
@@ -165,6 +221,11 @@ public class CarritoDAO {
         }
     }
 
+    /**
+     * Recalcula el precio total del carrito sumando los precios de todos sus items.
+     * Se llama automaticamente al agregar o eliminar un item.
+     * Usa ISNULL para devolver 0 si el carrito queda vacio.
+     */
     private void recalcularTotal(int idCarrito) throws SQLException {
         String sql = "UPDATE Carrito SET precio_total = "
                    + "(SELECT ISNULL(SUM(precio), 0) FROM Carrito_Objetos WHERE id_carrito = ?) "
@@ -176,6 +237,10 @@ public class CarritoDAO {
         }
     }
 
+    /**
+     * Elimina todos los items del carrito y pone el total en 0.
+     * Se usa si el cliente desea limpiar su carrito completamente.
+     */
     public void vaciarCarrito(int idCarrito) throws SQLException {
         String sql = "DELETE FROM Carrito_Objetos WHERE id_carrito = ?";
         try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {

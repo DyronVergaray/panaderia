@@ -1,9 +1,26 @@
 package panaderia.view;
 
+/**
+ * VehiculosPanel.java
+ * -------------------
+ * Panel de gestion de vehiculos dentro del AdminFrame.
+ *
+ * Funcionalidades:
+ *   - Tabla con todos los vehiculos y su estado actual.
+ *   - Boton para agregar un nuevo vehiculo (siempre inicia como "Disponible").
+ *   - Boton para editar datos de un vehiculo existente.
+ *   - Boton para eliminar un vehiculo.
+ *   - Boton "Disponible": cambia el estado a "Disponible" (para reactivar
+ *     un vehiculo que estaba en mantenimiento).
+ *   - Boton "En mantenimiento": marca el vehiculo como no operativo temporalmente.
+ *   - Regla de negocio: si el vehiculo esta "En ruta" en una entrega activa,
+ *     el admin NO puede cambiarlo manualmente; el sistema lo libera al entregar.
+ *   - Boton "Refrescar" para recargar la tabla desde la base de datos.
+ */
+
 import panaderia.controller.AdminController;
 import panaderia.model.entities.Vehiculo;
 import panaderia.view.utils.ViewUtils;
-
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
@@ -24,13 +41,15 @@ public class VehiculosPanel extends JPanel {
         cargarDatos();
     }
 
+    /** Construye la tabla y los botones de gestion de vehiculos. */
     private void initComponents() {
         setLayout(new BorderLayout(0, 10));
         setBackground(ViewUtils.COLOR_FONDO);
         setBorder(new EmptyBorder(16, 16, 16, 16));
 
-        add(ViewUtils.labelSubtitulo("Gestión de Vehículos"), BorderLayout.NORTH);
+        add(ViewUtils.labelSubtitulo("Gestion de Vehiculos"), BorderLayout.NORTH);
 
+        // Tabla de vehiculos (no editable directamente)
         String[] cols = {"ID", "Placa", "Marca", "Modelo", "Cap. Carga (kg)", "Estado"};
         modelo = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
@@ -40,16 +59,18 @@ public class VehiculosPanel extends JPanel {
         tabla.getColumnModel().getColumn(0).setMaxWidth(40);
         add(new JScrollPane(tabla), BorderLayout.CENTER);
 
+        // Panel de botones
         JPanel pBotones = ViewUtils.panelFondo();
         pBotones.setLayout(new FlowLayout(FlowLayout.RIGHT, 8, 0));
 
         btnMantenimiento = ViewUtils.botonPeligro("En mantenimiento");
+        // Boton de refrescar para recargar desde BD
         JButton btnRefrescar = ViewUtils.botonSecundario("Refrescar");
         btnRefrescar.addActionListener(e -> cargarDatos());
-        btnDisponible    = ViewUtils.botonExito("Disponible");
-        btnEliminar      = ViewUtils.botonPeligro("Eliminar");
-        btnEditar        = ViewUtils.botonSecundario("Editar");
-        btnAgregar       = ViewUtils.botonPrimario("+ Agregar vehículo");
+        btnDisponible = ViewUtils.botonExito("Disponible");
+        btnEliminar   = ViewUtils.botonPeligro("Eliminar");
+        btnEditar     = ViewUtils.botonSecundario("Editar");
+        btnAgregar    = ViewUtils.botonPrimario("+ Agregar vehiculo");
 
         pBotones.add(btnRefrescar);
         pBotones.add(btnMantenimiento);
@@ -66,6 +87,7 @@ public class VehiculosPanel extends JPanel {
         btnDisponible.addActionListener(e -> cambiarEstado(Vehiculo.ESTADO_DISPONIBLE));
     }
 
+    /** Carga todos los vehiculos desde la base de datos y los muestra en la tabla. */
     private void cargarDatos() {
         try {
             List<Vehiculo> lista = ctrl.listarVehiculos();
@@ -77,16 +99,21 @@ public class VehiculosPanel extends JPanel {
                 });
             }
         } catch (Exception ex) {
-            ViewUtils.mostrarError(this, "Error al cargar vehículos: " + ex.getMessage());
+            ViewUtils.mostrarError(this, "Error al cargar vehiculos: " + ex.getMessage());
         }
     }
 
+    /**
+     * Abre un dialogo para agregar un nuevo vehiculo o editar uno existente.
+     * Si existente es null, el dialogo es para agregar; si tiene datos, para editar.
+     */
     private void dialogoVehiculo(Vehiculo existente) {
-        JTextField txtPlaca    = ViewUtils.campoTexto(12);
-        JTextField txtMarca    = ViewUtils.campoTexto(16);
-        JTextField txtModelo   = ViewUtils.campoTexto(16);
-        JTextField txtCapacidad= ViewUtils.campoTexto(10);
+        JTextField txtPlaca     = ViewUtils.campoTexto(12);
+        JTextField txtMarca     = ViewUtils.campoTexto(16);
+        JTextField txtModelo    = ViewUtils.campoTexto(16);
+        JTextField txtCapacidad = ViewUtils.campoTexto(10);
 
+        // Pre-cargar datos si es una edicion
         if (existente != null) {
             txtPlaca.setText(existente.getPlaca());
             txtMarca.setText(existente.getMarca());
@@ -96,12 +123,12 @@ public class VehiculosPanel extends JPanel {
 
         JPanel dlg = ViewUtils.panelFondo();
         dlg.setLayout(new GridLayout(8, 2, 6, 6));
-        dlg.add(ViewUtils.label("Placa *"));             dlg.add(txtPlaca);
-        dlg.add(ViewUtils.label("Marca"));               dlg.add(txtMarca);
-        dlg.add(ViewUtils.label("Modelo"));              dlg.add(txtModelo);
+        dlg.add(ViewUtils.label("Placa *"));            dlg.add(txtPlaca);
+        dlg.add(ViewUtils.label("Marca"));              dlg.add(txtMarca);
+        dlg.add(ViewUtils.label("Modelo"));             dlg.add(txtModelo);
         dlg.add(ViewUtils.label("Capacidad de carga")); dlg.add(txtCapacidad);
 
-        String titulo = existente == null ? "Agregar vehículo" : "Editar vehículo";
+        String titulo = existente == null ? "Agregar vehiculo" : "Editar vehiculo";
         int res = JOptionPane.showConfirmDialog(this, dlg, titulo,
             JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (res != JOptionPane.OK_OPTION) return;
@@ -124,9 +151,10 @@ public class VehiculosPanel extends JPanel {
         }
     }
 
+    /** Obtiene el vehiculo de la fila seleccionada y abre el dialogo de edicion. */
     private void editarVehiculo() {
         int fila = tabla.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un vehículo."); return; }
+        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un vehiculo."); return; }
         Vehiculo v = new Vehiculo(
             (int)    modelo.getValueAt(fila, 0),
             (String) modelo.getValueAt(fila, 1),
@@ -138,10 +166,11 @@ public class VehiculosPanel extends JPanel {
         dialogoVehiculo(v);
     }
 
+    /** Elimina el vehiculo seleccionado tras confirmacion del admin. */
     private void eliminarVehiculo() {
         int fila = tabla.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un vehículo."); return; }
-        if (!ViewUtils.confirmar(this, "¿Eliminar este vehículo?")) return;
+        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un vehiculo."); return; }
+        if (!ViewUtils.confirmar(this, "¿Eliminar este vehiculo?")) return;
         try {
             ctrl.eliminarVehiculo((int) modelo.getValueAt(fila, 0));
             cargarDatos();
@@ -150,9 +179,13 @@ public class VehiculosPanel extends JPanel {
         }
     }
 
+    /**
+     * Cambia el estado del vehiculo seleccionado.
+     * El controlador bloquea el cambio si el vehiculo esta "En ruta" en una entrega.
+     */
     private void cambiarEstado(String estado) {
         int fila = tabla.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un vehículo."); return; }
+        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un vehiculo."); return; }
         try {
             String error = ctrl.cambiarEstadoVehiculo((int) modelo.getValueAt(fila, 0), estado);
             if (error != null) ViewUtils.mostrarError(this, error);

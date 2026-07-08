@@ -1,8 +1,18 @@
 package panaderia.model.entities;
 
+/**
+ * PedidoConductor.java
+ * --------------------
+ * Entidad de relacion entre un Pedido y un Conductor.
+ * Mapea la tabla Pedido_Conductor de la base de datos.
+ *
+ * Registra que conductor fue asignado a un pedido aprobado.
+ * Al asignarse, el conductor cambia su disponibilidad a "Ocupado"
+ * y al marcar el pedido como entregado vuelve a "Disponible".
+ */
 public class PedidoConductor {
 
-    private int numAsigCond;
+    private int numAsigCond;  // clave primaria autogenerada de la asignacion
     private int idPedido;
     private int idConductor;
 
@@ -14,12 +24,14 @@ public class PedidoConductor {
         this.idConductor = idConductor;
     }
 
-    public int getNumAsigCond()           { return numAsigCond; }
-    public void setNumAsigCond(int v)     { this.numAsigCond = v; }
+    // ── Getters y Setters ─────────────────────────────────────────────────────
 
-    public int getIdPedido()              { return idPedido; }
-    public void setIdPedido(int v)        { this.idPedido = v; }
+    public int getNumAsigCond()        { return numAsigCond; }
+    public void setNumAsigCond(int v)  { this.numAsigCond = v; }
 
-    public int getIdConductor()           { return idConductor; }
-    public void setIdConductor(int v)     { this.idConductor = v; }
+    public int getIdPedido()           { return idPedido; }
+    public void setIdPedido(int v)     { this.idPedido = v; }
+
+    public int getIdConductor()        { return idConductor; }
+    public void setIdConductor(int v)  { this.idConductor = v; }
 }

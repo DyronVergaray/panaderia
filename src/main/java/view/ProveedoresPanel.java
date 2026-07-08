@@ -1,9 +1,27 @@
 package panaderia.view;
 
+/**
+ * ProveedoresPanel.java
+ * ---------------------
+ * Panel de gestion de proveedores y solicitudes de materia prima.
+ * Dividido verticalmente en dos secciones mediante un JSplitPane:
+ *
+ *   Seccion superior - Proveedores:
+ *     CRUD de proveedores (agregar, editar, eliminar) con tabla de listado.
+ *
+ *   Seccion inferior - Solicitudes:
+ *     Tabla con todas las solicitudes de materia prima y sus estados.
+ *     Botones para cambiar el estado de una solicitud seleccionada:
+ *       - "Marcar Recibido"  : suma la cantidad al stock de la materia prima automaticamente.
+ *                              La nueva fecha de entrega es opcional.
+ *       - "Marcar Retrasado" : requiere obligatoriamente una nueva fecha estimada de entrega.
+ *     El combo de mediciones en el dialogo de nueva solicitud se filtra
+ *     automaticamente segun la materia prima seleccionada (peso o volumen).
+ */
+
 import panaderia.controller.AdminController;
 import panaderia.model.entities.*;
 import panaderia.view.utils.ViewUtils;
-
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
@@ -18,7 +36,6 @@ public class ProveedoresPanel extends JPanel {
 
     private JTable            tablaProveedores;
     private DefaultTableModel modeloProveedores;
-
     private JTable            tablaSolicitudes;
     private DefaultTableModel modeloSolicitudes;
 
@@ -27,6 +44,7 @@ public class ProveedoresPanel extends JPanel {
         cargarDatos();
     }
 
+    /** Construye el panel dividido con proveedores arriba y solicitudes abajo. */
     private void initComponents() {
         setLayout(new BorderLayout());
         setBackground(ViewUtils.COLOR_FONDO);
@@ -38,8 +56,7 @@ public class ProveedoresPanel extends JPanel {
         add(split, BorderLayout.CENTER);
     }
 
-    // ── Panel Proveedores ─────────────────────────────────────────────────────
-
+    /** Construye la seccion superior con la tabla y CRUD de proveedores. */
     private JPanel construirPanelProveedores() {
         JPanel p = ViewUtils.panelFondo();
         p.setLayout(new BorderLayout(0, 8));
@@ -47,7 +64,7 @@ public class ProveedoresPanel extends JPanel {
 
         p.add(ViewUtils.labelSubtitulo("Proveedores"), BorderLayout.NORTH);
 
-        String[] cols = {"ID", "Nombre", "Dirección", "RUC"};
+        String[] cols = {"ID", "Nombre", "Direccion", "RUC"};
         modeloProveedores = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -59,7 +76,7 @@ public class ProveedoresPanel extends JPanel {
 
         JPanel pBtn = ViewUtils.panelFondo();
         pBtn.setLayout(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        JButton btnRefrescar = ViewUtils.botonSecundario("↻ Refrescar");
+        JButton btnRefrescar = ViewUtils.botonSecundario("Refrescar");
         JButton btnElim      = ViewUtils.botonPeligro("Eliminar");
         JButton btnEdit      = ViewUtils.botonSecundario("Editar");
         JButton btnAdd       = ViewUtils.botonPrimario("+ Agregar proveedor");
@@ -73,8 +90,7 @@ public class ProveedoresPanel extends JPanel {
         return p;
     }
 
-    // ── Panel Solicitudes ─────────────────────────────────────────────────────
-
+    /** Construye la seccion inferior con la tabla y acciones de solicitudes. */
     private JPanel construirPanelSolicitudes() {
         JPanel p = ViewUtils.panelFondo();
         p.setLayout(new BorderLayout(0, 8));
@@ -82,7 +98,7 @@ public class ProveedoresPanel extends JPanel {
 
         p.add(ViewUtils.labelSubtitulo("Solicitudes de Materia Prima"), BorderLayout.NORTH);
 
-        String[] cols = {"ID", "Materia", "Proveedor", "Medición", "Cantidad",
+        String[] cols = {"ID", "Materia", "Proveedor", "Medicion", "Cantidad",
                          "Precio", "F. Solicitud", "F. Est. Entrega", "Estado"};
         modeloSolicitudes = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
@@ -96,9 +112,9 @@ public class ProveedoresPanel extends JPanel {
 
         JPanel pBtn = ViewUtils.panelFondo();
         pBtn.setLayout(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        JButton btnRefrescar = ViewUtils.botonSecundario("↻ Refrescar");
+        JButton btnRefrescar = ViewUtils.botonSecundario("Refrescar");
         JButton btnRetrasado = ViewUtils.botonSecundario("Marcar Retrasado");
-        JButton btnRecibido  = ViewUtils.botonExito("✔ Marcar Recibido");
+        JButton btnRecibido  = ViewUtils.botonExito("Marcar Recibido");
         JButton btnAdd       = ViewUtils.botonPrimario("+ Nueva solicitud");
         pBtn.add(btnRefrescar); pBtn.add(btnRetrasado); pBtn.add(btnRecibido); pBtn.add(btnAdd);
         p.add(pBtn, BorderLayout.SOUTH);
@@ -110,13 +126,13 @@ public class ProveedoresPanel extends JPanel {
         return p;
     }
 
-    // ── Carga de datos ────────────────────────────────────────────────────────
-
+    /** Carga proveedores y solicitudes al inicializar el panel. */
     private void cargarDatos() {
         cargarProveedores();
         cargarSolicitudes();
     }
 
+    /** Recarga la tabla de proveedores desde la base de datos. */
     private void cargarProveedores() {
         try {
             List<ProveedorIdentidad> lista = ctrl.listarProveedores();
@@ -131,6 +147,7 @@ public class ProveedoresPanel extends JPanel {
         }
     }
 
+    /** Recarga la tabla de solicitudes desde la base de datos. */
     private void cargarSolicitudes() {
         try {
             List<ProveedorSolicitud> lista = ctrl.listarSolicitudes();
@@ -147,52 +164,52 @@ public class ProveedoresPanel extends JPanel {
         }
     }
 
-    // ── Acciones ──────────────────────────────────────────────────────────────
-
+    /**
+     * Cambia el estado de la solicitud seleccionada a "Recibido" o "Retrasado".
+     * Para "Retrasado" la nueva fecha es obligatoria.
+     * Para "Recibido" la nueva fecha es opcional pero suma el stock automaticamente.
+     */
     private void cambiarEstadoSolicitud(String nuevoEstado) {
         int fila = tablaSolicitudes.getSelectedRow();
         if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona una solicitud."); return; }
 
-        int    idSolicitud    = (int)    modeloSolicitudes.getValueAt(fila, 0);
-        String estadoActual   = (String) modeloSolicitudes.getValueAt(fila, 8);
+        int    idSolicitud  = (int)    modeloSolicitudes.getValueAt(fila, 0);
+        String estadoActual = (String) modeloSolicitudes.getValueAt(fila, 8);
 
         if ("Recibido".equals(estadoActual)) {
             ViewUtils.mostrarError(this, "Esta solicitud ya fue recibida.");
             return;
         }
 
+        // Solicitar nueva fecha (obligatoria para Retrasado, opcional para Recibido)
+        JTextField txtFecha = ViewUtils.campoTexto(12);
+        txtFecha.setToolTipText("AAAA-MM-DD");
+        String mensaje = "Recibido".equals(nuevoEstado)
+            ? "Nueva fecha estimada de entrega (opcional, AAAA-MM-DD):"
+            : "Nueva fecha estimada de entrega (obligatoria, AAAA-MM-DD):";
+
+        JPanel dlg = ViewUtils.panelFondo();
+        dlg.setLayout(new GridLayout(1, 2, 6, 6));
+        dlg.add(ViewUtils.label(mensaje)); dlg.add(txtFecha);
+
+        int res = JOptionPane.showConfirmDialog(this, dlg,
+            "Cambiar estado a: " + nuevoEstado,
+            JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (res != JOptionPane.OK_OPTION) return;
+
+        // Procesar la fecha ingresada
         Date nuevaFecha = null;
-
-        // Para "Retrasado" la nueva fecha es obligatoria; para "Recibido" es opcional
-        if ("Retrasado".equals(nuevoEstado) || "Recibido".equals(nuevoEstado)) {
-            JTextField txtFecha = ViewUtils.campoTexto(12);
-            txtFecha.setToolTipText("AAAA-MM-DD");
-
-            String mensaje = "Recibido".equals(nuevoEstado)
-                ? "Nueva fecha estimada de entrega (opcional, AAAA-MM-DD):"
-                : "Nueva fecha estimada de entrega (obligatoria, AAAA-MM-DD):";
-
-            JPanel dlg = ViewUtils.panelFondo();
-            dlg.setLayout(new GridLayout(2, 2, 6, 6));
-            dlg.add(ViewUtils.label(mensaje)); dlg.add(txtFecha);
-
-            int res = JOptionPane.showConfirmDialog(this, dlg,
-                "Cambiar estado a: " + nuevoEstado,
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-            if (res != JOptionPane.OK_OPTION) return;
-
-            String fechaStr = txtFecha.getText().trim();
-            if (!fechaStr.isEmpty()) {
-                try {
-                    nuevaFecha = Date.valueOf(fechaStr);
-                } catch (IllegalArgumentException e) {
-                    ViewUtils.mostrarError(this, "Formato de fecha inválido. Usa AAAA-MM-DD.");
-                    return;
-                }
-            } else if ("Retrasado".equals(nuevoEstado)) {
-                ViewUtils.mostrarError(this, "Debe indicar la nueva fecha para marcar como retrasado.");
+        String fechaStr = txtFecha.getText().trim();
+        if (!fechaStr.isEmpty()) {
+            try {
+                nuevaFecha = Date.valueOf(fechaStr);
+            } catch (IllegalArgumentException e) {
+                ViewUtils.mostrarError(this, "Formato de fecha invalido. Usa AAAA-MM-DD.");
                 return;
             }
+        } else if ("Retrasado".equals(nuevoEstado)) {
+            ViewUtils.mostrarError(this, "Debe indicar la nueva fecha para marcar como retrasado.");
+            return;
         }
 
         try {
@@ -201,7 +218,7 @@ public class ProveedoresPanel extends JPanel {
                 ViewUtils.mostrarError(this, error);
             } else {
                 String msg = "Recibido".equals(nuevoEstado)
-                    ? "Solicitud marcada como recibida. Stock actualizado."
+                    ? "Solicitud recibida. Stock de materia prima actualizado."
                     : "Solicitud marcada como retrasada.";
                 ViewUtils.mostrarExito(this, msg);
                 cargarSolicitudes();
@@ -211,6 +228,10 @@ public class ProveedoresPanel extends JPanel {
         }
     }
 
+    /**
+     * Abre dialogo para agregar o editar un proveedor.
+     * Si existente es null, es un alta; si tiene datos, es una edicion.
+     */
     private void dialogoProveedor(ProveedorIdentidad existente) {
         JTextField txtNombre    = ViewUtils.campoTexto(20);
         JTextField txtDireccion = ViewUtils.campoTexto(25);
@@ -225,7 +246,7 @@ public class ProveedoresPanel extends JPanel {
         JPanel dlg = ViewUtils.panelFondo();
         dlg.setLayout(new GridLayout(6, 2, 6, 6));
         dlg.add(ViewUtils.label("Nombre *")); dlg.add(txtNombre);
-        dlg.add(ViewUtils.label("Dirección")); dlg.add(txtDireccion);
+        dlg.add(ViewUtils.label("Direccion")); dlg.add(txtDireccion);
         dlg.add(ViewUtils.label("RUC *")); dlg.add(txtRuc);
 
         int res = JOptionPane.showConfirmDialog(this, dlg,
@@ -245,6 +266,7 @@ public class ProveedoresPanel extends JPanel {
         }
     }
 
+    /** Obtiene el proveedor de la fila seleccionada y abre el dialogo de edicion. */
     private void editarProveedor() {
         int fila = tablaProveedores.getSelectedRow();
         if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un proveedor."); return; }
@@ -256,6 +278,7 @@ public class ProveedoresPanel extends JPanel {
         ));
     }
 
+    /** Elimina el proveedor seleccionado tras confirmacion. */
     private void eliminarProveedor() {
         int fila = tablaProveedores.getSelectedRow();
         if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un proveedor."); return; }
@@ -268,6 +291,11 @@ public class ProveedoresPanel extends JPanel {
         }
     }
 
+    /**
+     * Abre un dialogo completo para crear una nueva solicitud de materia prima.
+     * El combo de mediciones se filtra automaticamente al cambiar la materia
+     * seleccionada para mostrar solo las compatibles (peso o volumen).
+     */
     private void dialogoSolicitud() {
         try {
             List<MateriaPrima>       materias    = ctrl.listarMateriasPrimas();
@@ -284,6 +312,7 @@ public class ProveedoresPanel extends JPanel {
             cmbProv.setFont(ViewUtils.FUENTE_NORMAL);
             cmbMed.setFont(ViewUtils.FUENTE_NORMAL);
 
+            // Filtrar mediciones compatibles al cambiar la materia seleccionada
             Runnable filtrarMed = () -> {
                 MateriaPrima sel = (MateriaPrima) cmbMat.getSelectedItem();
                 if (sel == null) return;
@@ -295,7 +324,7 @@ public class ProveedoresPanel extends JPanel {
                         cmbMed.addItem(m);
                 }
             };
-            filtrarMed.run();
+            filtrarMed.run(); // aplicar filtro inicial
             cmbMat.addActionListener(e -> filtrarMed.run());
 
             JTextField txtCantidad = ViewUtils.campoTexto(10);
@@ -311,7 +340,7 @@ public class ProveedoresPanel extends JPanel {
             dlg.setLayout(new GridLayout(8, 2, 6, 6));
             dlg.add(ViewUtils.label("Materia prima *")); dlg.add(cmbMat);
             dlg.add(ViewUtils.label("Proveedor *"));     dlg.add(cmbProv);
-            dlg.add(ViewUtils.label("Medición *"));      dlg.add(cmbMed);
+            dlg.add(ViewUtils.label("Medicion *"));      dlg.add(cmbMed);
             dlg.add(ViewUtils.label("Cantidad *"));      dlg.add(txtCantidad);
             dlg.add(ViewUtils.label("Precio (S/) *"));   dlg.add(txtPrecio);
             dlg.add(ViewUtils.label("F. solicitud *"));  dlg.add(txtFechaSol);
@@ -341,7 +370,7 @@ public class ProveedoresPanel extends JPanel {
             else cargarSolicitudes();
 
         } catch (IllegalArgumentException e) {
-            ViewUtils.mostrarError(this, "Formato de fecha inválido. Usa AAAA-MM-DD");
+            ViewUtils.mostrarError(this, "Formato de fecha invalido. Usa AAAA-MM-DD");
         } catch (Exception ex) {
             ViewUtils.mostrarError(this, "Error: " + ex.getMessage());
         }

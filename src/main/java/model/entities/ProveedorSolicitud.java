@@ -1,5 +1,25 @@
 package panaderia.model.entities;
 
+/**
+ * ProveedorSolicitud.java
+ * -----------------------
+ * Entidad que representa una solicitud de materia prima a un proveedor.
+ * Mapea la tabla Proveedor_Solicitudes de la base de datos.
+ *
+ * El administrador crea solicitudes para reponer el inventario de materias primas.
+ * Cada solicitud tiene un estado que el admin puede actualizar:
+ *   - "Pendiente"  : recien creada, esperando respuesta del proveedor.
+ *   - "Retrasado"  : el proveedor no llego a tiempo; requiere nueva fecha estimada.
+ *   - "Recibido"   : la materia prima llego; el sistema suma la cantidad al stock
+ *                    automaticamente al marcar este estado.
+ *
+ * La medicion usada debe ser compatible con la medicion base de la materia
+ * prima solicitada (mismo grupo: peso o volumen).
+ *
+ * Los campos nombreMateria, nombreProveedor y nombreMedicion son auxiliares
+ * cargados con JOINs para mostrarlos en la vista.
+ */
+
 import java.math.BigDecimal;
 import java.sql.Date;
 
@@ -9,13 +29,13 @@ public class ProveedorSolicitud {
     private int        idMateriaP;
     private int        idProveedor;
     private int        idMedicion;
-    private String     cantidadProductoSoli;
+    private String     cantidadProductoSoli;  // cantidad pedida como texto (ej: "50")
     private BigDecimal precioSolicitud;
     private Date       fechaSolicitado;
     private Date       fechaEstimadaEntrega;
-    private String     estadoSolicitud;
+    private String     estadoSolicitud;       // Pendiente / Retrasado / Recibido
 
-    // Campos extra para vistas
+    // Campos auxiliares cargados con JOINs (no estan en la tabla)
     private String nombreMateria;
     private String nombreProveedor;
     private String nombreMedicion;
@@ -26,16 +46,18 @@ public class ProveedorSolicitud {
                               int idMedicion, String cantidadProductoSoli,
                               BigDecimal precioSolicitud, Date fechaSolicitado,
                               Date fechaEstimadaEntrega, String estadoSolicitud) {
-        this.idSolicitud         = idSolicitud;
-        this.idMateriaP          = idMateriaP;
-        this.idProveedor         = idProveedor;
-        this.idMedicion          = idMedicion;
-        this.cantidadProductoSoli= cantidadProductoSoli;
-        this.precioSolicitud     = precioSolicitud;
-        this.fechaSolicitado     = fechaSolicitado;
-        this.fechaEstimadaEntrega= fechaEstimadaEntrega;
-        this.estadoSolicitud     = estadoSolicitud;
+        this.idSolicitud          = idSolicitud;
+        this.idMateriaP           = idMateriaP;
+        this.idProveedor          = idProveedor;
+        this.idMedicion           = idMedicion;
+        this.cantidadProductoSoli = cantidadProductoSoli;
+        this.precioSolicitud      = precioSolicitud;
+        this.fechaSolicitado      = fechaSolicitado;
+        this.fechaEstimadaEntrega = fechaEstimadaEntrega;
+        this.estadoSolicitud      = estadoSolicitud;
     }
+
+    // ── Getters y Setters ─────────────────────────────────────────────────────
 
     public int        getIdSolicitud()                   { return idSolicitud; }
     public void       setIdSolicitud(int v)              { this.idSolicitud = v; }
@@ -64,6 +86,7 @@ public class ProveedorSolicitud {
     public String     getEstadoSolicitud()               { return estadoSolicitud; }
     public void       setEstadoSolicitud(String v)       { this.estadoSolicitud = v; }
 
+    // Campos auxiliares obtenidos por JOIN con Materia_P, Proveedor_Identidad y Medicion
     public String     getNombreMateria()                 { return nombreMateria; }
     public void       setNombreMateria(String v)         { this.nombreMateria = v; }
 

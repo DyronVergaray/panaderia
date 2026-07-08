@@ -1,9 +1,24 @@
 package panaderia.view;
 
+/**
+ * ProductosPanel.java
+ * -------------------
+ * Panel de gestion del catalogo de productos dentro del AdminFrame.
+ *
+ * Funcionalidades:
+ *   - Tabla con todos los productos del catalogo (nombre, descripcion, precio).
+ *   - Boton "Agregar producto": abre formulario para crear un nuevo producto.
+ *   - Boton "Editar": permite modificar nombre, descripcion y precio.
+ *   - Boton "Eliminar": elimina el producto seleccionado tras confirmacion.
+ *   - Boton "Refrescar": recarga la tabla desde la base de datos.
+ *
+ * Los productos son lo que los clientes ven en su catalogo y agregan al carrito.
+ * No tienen stock porque se fabrican bajo pedido al aprobarse.
+ */
+
 import panaderia.controller.AdminController;
 import panaderia.model.entities.Producto;
 import panaderia.view.utils.ViewUtils;
-
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
@@ -22,14 +37,16 @@ public class ProductosPanel extends JPanel {
         cargarDatos();
     }
 
+    /** Construye la tabla y los botones de gestion del catalogo de productos. */
     private void initComponents() {
         setLayout(new BorderLayout(0, 10));
         setBackground(ViewUtils.COLOR_FONDO);
         setBorder(new EmptyBorder(16, 16, 16, 16));
 
-        add(ViewUtils.labelSubtitulo("Gestión de Productos"), BorderLayout.NORTH);
+        add(ViewUtils.labelSubtitulo("Gestion de Productos"), BorderLayout.NORTH);
 
-        String[] cols = {"ID", "Nombre", "Descripción", "Precio (S/)"};
+        // Tabla del catalogo de productos (no editable directamente)
+        String[] cols = {"ID", "Nombre", "Descripcion", "Precio (S/)"};
         modelo = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -40,6 +57,7 @@ public class ProductosPanel extends JPanel {
         tabla.getColumnModel().getColumn(2).setPreferredWidth(260);
         add(new JScrollPane(tabla), BorderLayout.CENTER);
 
+        // Panel de botones
         JPanel pBotones = ViewUtils.panelFondo();
         pBotones.setLayout(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         JButton btnRefrescar = ViewUtils.botonSecundario("Refrescar");
@@ -55,6 +73,7 @@ public class ProductosPanel extends JPanel {
         btnElim.addActionListener(e -> eliminarProducto());
     }
 
+    /** Carga todos los productos del catalogo desde la BD y los muestra en la tabla. */
     private void cargarDatos() {
         try {
             List<Producto> lista = ctrl.listarProductos();
@@ -70,11 +89,17 @@ public class ProductosPanel extends JPanel {
         }
     }
 
+    /**
+     * Abre un dialogo para agregar un nuevo producto o editar uno existente.
+     * El formulario incluye nombre (obligatorio), descripcion y precio (obligatorio).
+     * Si existente es null, es un alta; si tiene datos, es una edicion.
+     */
     private void dialogoProducto(Producto existente) {
-        JTextField txtNombre  = ViewUtils.campoTexto(22);
-        JTextArea  txtDesc    = ViewUtils.areaTexto(3, 22);
-        JTextField txtPrecio  = ViewUtils.campoTexto(10);
+        JTextField txtNombre = ViewUtils.campoTexto(22);
+        JTextArea  txtDesc   = ViewUtils.areaTexto(3, 22);
+        JTextField txtPrecio = ViewUtils.campoTexto(10);
 
+        // Pre-cargar datos si es una edicion
         if (existente != null) {
             txtNombre.setText(existente.getNombreProducto());
             txtDesc.setText(existente.getDescripcion());
@@ -93,7 +118,7 @@ public class ProductosPanel extends JPanel {
         dlg.add(txtNombre, g);
 
         g.gridy = 1; g.gridx = 0; g.weightx = 0.3;
-        dlg.add(ViewUtils.label("Descripción"), g);
+        dlg.add(ViewUtils.label("Descripcion"), g);
         g.gridx = 1; g.weightx = 0.7;
         dlg.add(new JScrollPane(txtDesc), g);
 
@@ -123,6 +148,7 @@ public class ProductosPanel extends JPanel {
         }
     }
 
+    /** Obtiene el producto de la fila seleccionada y abre el dialogo de edicion. */
     private void editarProducto() {
         int fila = tabla.getSelectedRow();
         if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un producto."); return; }
@@ -135,6 +161,7 @@ public class ProductosPanel extends JPanel {
         dialogoProducto(p);
     }
 
+    /** Elimina el producto seleccionado tras confirmacion del admin. */
     private void eliminarProducto() {
         int fila = tabla.getSelectedRow();
         if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un producto."); return; }
