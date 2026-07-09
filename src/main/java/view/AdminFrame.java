@@ -19,6 +19,8 @@ package panaderia.view;
  *   - Proveedores   : CRUD de proveedores y solicitudes de materia prima.
  *   - Materia Prima : inventario, ajuste de stock y planeacion.
  *   - Productos     : catalogo de productos que los clientes pueden pedir.
+ *   - Dashboard     : graficos de satisfaccion del cliente (encuesta en
+ *     MongoDB cruzada con los pedidos de SQL Server), con filtro de fecha.
  */
 
 import panaderia.controller.UsuarioController;
@@ -95,6 +97,7 @@ public class AdminFrame extends JFrame {
         tabs.addTab("Proveedores",   new ProveedoresPanel());   // proveedores y solicitudes
         tabs.addTab("Materia Prima", new MateriaPrimaPanel());  // inventario de materias primas
         tabs.addTab("Productos",     new ProductosPanel());     // catalogo de productos
+        tabs.addTab("Dashboard",     new DashboardPanel());     // satisfaccion del cliente (Mongo + SQL Server)
 
         root.add(tabs, BorderLayout.CENTER);
     }
