@@ -85,4 +85,14 @@ public class EncuestaMongoDAO {
     public List<Document> listarTodas() {
         return listarPorRangoFecha(null, null);
     }
+
+    /**
+     * Verifica si ya existe una respuesta de encuesta para el pedido indicado.
+     * Se usa para no marcar un pedido como "Calificado" hasta confirmar que
+     * el cliente realmente completo el formulario (su respuesta llego a Mongo).
+     */
+    public boolean existeRespuestaParaPedido(int idPedido) {
+        Document filtro = new Document(CAMPO_ID_PEDIDO, String.valueOf(idPedido));
+        return coleccion().find(filtro).first() != null;
+    }
 }

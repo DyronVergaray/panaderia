@@ -13,11 +13,13 @@ package panaderia.controller;
  *   - Rechazar pedidos: solo desde estado "Por aprobar".
  *   - Asignar conductor y vehiculo a pedidos aprobados, cambiando sus estados.
  *   - Marcar pedidos como entregados y liberar conductor y vehiculo asignados.
- *   - Calificar pedidos: abre el formulario externo y marca el pedido como calificado.
+ *   - Calificar pedidos: abre el formulario externo y, cuando se detecta
+ *     realmente la respuesta en MongoDB, marca el pedido como calificado.
  *   - Garantizar que los pedidos calificados sean inmutables (ningun cambio posterior).
  */
 
 import panaderia.model.dao.ConductorDAO;
+import panaderia.model.dao.EncuestaMongoDAO;
 import panaderia.model.dao.MateriaPrimaDAO;
 import panaderia.model.dao.PedidoDAO;
 import panaderia.model.dao.VehiculoDAO;
@@ -29,6 +31,10 @@ import java.sql.Date;
 import java.sql.SQLException;
 import java.sql.Time;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 public class PedidoController {
 
@@ -36,10 +42,22 @@ public class PedidoController {
     private static final String URL_CALIFICACION_BASE =
         "https://docs.google.com/forms/d/e/1FAIpQLSdJhoGARdGi1Yl8TbmV4Iarx-n61MqCc63yLvcJrUj6soErDQ/viewform?usp=pp_url&entry.1217124704=";
 
-    private final PedidoDAO       pedidoDAO    = new PedidoDAO();
-    private final ConductorDAO    conductorDAO = new ConductorDAO();
-    private final VehiculoDAO     vehiculoDAO  = new VehiculoDAO();
-    private final MateriaPrimaDAO materiaDAO   = new MateriaPrimaDAO();
+    // Verificacion periodica de la respuesta en Mongo: cada 5 seg, hasta 30 min
+    private static final int INTERVALO_VERIFICACION_SEGUNDOS = 5;
+    private static final int MAX_INTENTOS_VERIFICACION       = 360; // 5s x 360 = 30 min
+
+    // Hilo unico en segundo plano (daemon) compartido para todas las verificaciones
+    private static final ScheduledExecutorService VERIFICADOR = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "verificador-calificacion");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private final PedidoDAO        pedidoDAO    = new PedidoDAO();
+    private final ConductorDAO     conductorDAO = new ConductorDAO();
+    private final VehiculoDAO      vehiculoDAO  = new VehiculoDAO();
+    private final MateriaPrimaDAO  materiaDAO   = new MateriaPrimaDAO();
+    private final EncuestaMongoDAO encuestaDAO  = new EncuestaMongoDAO();
 
     // ── Consultas ─────────────────────────────────────────────────────────────
 
@@ -262,11 +280,17 @@ public class PedidoController {
      * Permite al cliente calificar un pedido entregado.
      * Abre el formulario de Google Forms en el navegador del sistema,
      * pasando el ID del pedido como parametro de la URL para identificar
-     * la respuesta. Inmediatamente despues marca el pedido como "Calificado"
-     * en la base de datos, sin esperar a que el cliente complete el formulario.
-     * El pedido queda en estado final y ya no puede modificarse.
+     * la respuesta.
      *
-     * @return null si la operacion fue exitosa, o mensaje de error
+     * IMPORTANTE: a diferencia de antes, el pedido YA NO se marca como
+     * "Calificado" de inmediato al abrir el formulario. En su lugar, se
+     * programa una verificacion periodica en segundo plano (cada 5 seg,
+     * hasta 30 min) que revisa MongoDB y recien marca el pedido como
+     * calificado cuando detecta que la respuesta realmente llego. Esto
+     * evita marcar pedidos como calificados cuando el cliente abre el
+     * formulario pero no llega a completarlo.
+     *
+     * @return null si el formulario se abrio correctamente, o mensaje de error
      */
     public String calificarPedido(int idPedido) throws SQLException {
         PedidoGestion p = pedidoDAO.buscarPorId(idPedido);
@@ -280,12 +304,56 @@ public class PedidoController {
                     && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
                 Desktop.getDesktop().browse(new URI(URL_CALIFICACION_BASE + idPedido));
         } catch (Exception ignored) {
-            // Si el navegador falla, igual se marca como calificado
+            // Si el navegador falla, igual se programa la verificacion:
+            // el cliente puede completar el formulario manualmente despues.
         }
 
-        // Marcar el pedido como calificado (estado final e inmutable)
-        pedidoDAO.actualizarEstado(idPedido, PedidoGestion.ESTADO_CALIFICADO);
+        programarVerificacionCalificacion(idPedido);
         return null;
+    }
+
+    /**
+     * Revisa AHORA MISMO (sin esperar al ciclo de 5 seg) si ya existe una
+     * respuesta en MongoDB para este pedido, y si es asi lo marca como
+     * "Calificado". Util para un boton "Verificar calificacion" en la vista,
+     * o para revisar manualmente pedidos que quedaron pendientes de una
+     * sesion anterior (por ejemplo si se cerro la aplicacion antes de que
+     * el verificador en segundo plano detectara la respuesta).
+     *
+     * @return true si se detecto la respuesta y el pedido quedo calificado
+     */
+    public boolean verificarYMarcarCalificado(int idPedido) throws SQLException {
+        if (!encuestaDAO.existeRespuestaParaPedido(idPedido)) return false;
+
+        PedidoGestion p = pedidoDAO.buscarPorId(idPedido);
+        if (p == null || !PedidoGestion.ESTADO_ENTREGADO.equals(p.getEstadoPedido())) return false;
+
+        pedidoDAO.actualizarEstado(idPedido, PedidoGestion.ESTADO_CALIFICADO);
+        return true;
+    }
+
+    /**
+     * Programa la verificacion periodica en segundo plano para un pedido:
+     * cada INTERVALO_VERIFICACION_SEGUNDOS consulta MongoDB, y en cuanto
+     * detecta la respuesta (o se alcanza el limite de intentos) se detiene
+     * sola. No bloquea la interfaz: corre en un hilo daemon compartido.
+     */
+    private void programarVerificacionCalificacion(int idPedido) {
+        final ScheduledFuture<?>[] futuroRef = new ScheduledFuture<?>[1];
+        final int[] intentos = {0};
+
+        futuroRef[0] = VERIFICADOR.scheduleAtFixedRate(() -> {
+            intentos[0]++;
+            try {
+                boolean marcado = verificarYMarcarCalificado(idPedido);
+                if (marcado || intentos[0] >= MAX_INTENTOS_VERIFICACION) {
+                    futuroRef[0].cancel(false);
+                }
+            } catch (SQLException e) {
+                System.err.println("Error verificando calificacion del pedido #" + idPedido
+                    + ": " + e.getMessage());
+            }
+        }, INTERVALO_VERIFICACION_SEGUNDOS, INTERVALO_VERIFICACION_SEGUNDOS, TimeUnit.SECONDS);
     }
 
     // ── Listas de recursos disponibles para el admin ──────────────────────────

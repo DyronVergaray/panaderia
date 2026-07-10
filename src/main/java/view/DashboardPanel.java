@@ -491,30 +491,30 @@ public class DashboardPanel extends JPanel {
         panelKpis.add(tarjetaKpi("Total Respuestas", String.valueOf(data.totalRespuestas), ViewUtils.COLOR_SECUNDARIO.darker()));
 
         panelGraficos.removeAll();
-        panelGraficos.add(registrarClic(
+        panelGraficos.add(conBotonExpandir(registrarClic(
             graficoBarrasEnteros("Calidad del Producto", "Calificacion", "Cantidad", data.distribucionCalidad),
-            (f, v) -> f.calidad = Integer.parseInt(v)));
-        panelGraficos.add(registrarClic(
+            (f, v) -> f.calidad = Integer.parseInt(v)), "Calidad del Producto"));
+        panelGraficos.add(conBotonExpandir(registrarClic(
             graficoBarrasEnteros("Servicio de Delivery", "Calificacion", "Cantidad", data.distribucionDelivery),
-            (f, v) -> f.delivery = Integer.parseInt(v)));
-        panelGraficos.add(registrarClic(
+            (f, v) -> f.delivery = Integer.parseInt(v)), "Servicio de Delivery"));
+        panelGraficos.add(conBotonExpandir(registrarClic(
             graficoDona("Cumplio Expectativas", data.cumplioSiNo),
-            (f, v) -> f.cumplioExpectativas = v));
-        panelGraficos.add(registrarClic(
+            (f, v) -> f.cumplioExpectativas = v), "Cumplio Expectativas"));
+        panelGraficos.add(conBotonExpandir(registrarClic(
             graficoDona("Llego a Tiempo", data.llegoATiempoSiNo),
-            (f, v) -> f.llegoATiempo = v));
-        panelGraficos.add(registrarClic(
+            (f, v) -> f.llegoATiempo = v), "Llego a Tiempo"));
+        panelGraficos.add(conBotonExpandir(registrarClic(
             graficoDona("Volveria a Comprar", data.volveriaSiNo),
-            (f, v) -> f.volveria = v));
-        panelGraficos.add(registrarClic(
+            (f, v) -> f.volveria = v), "Volveria a Comprar"));
+        panelGraficos.add(conBotonExpandir(registrarClic(
             graficoDona("Recomendaria la Panaderia", data.recomendariaSiNo),
-            (f, v) -> f.recomendaria = v));
-        panelGraficos.add(registrarClic(
+            (f, v) -> f.recomendaria = v), "Recomendaria la Panaderia"));
+        panelGraficos.add(conBotonExpandir(registrarClic(
             graficoBarrasTexto("Cantidad Vendida por Producto", "Producto", "Cantidad", data.cantidadPorProducto),
-            (f, v) -> f.producto = v));
-        panelGraficos.add(registrarClic(
+            (f, v) -> f.producto = v), "Cantidad Vendida por Producto"));
+        panelGraficos.add(conBotonExpandir(registrarClic(
             graficoDona("Pedidos por Estado (SQL Server)", pedidosPorEstadoSQL),
-            (f, v) -> f.estadoPedido = v));
+            (f, v) -> f.estadoPedido = v), "Pedidos por Estado"));
 
         modeloTablaProblemas.setRowCount(0);
         for (String[] fila : data.problemasReportados) modeloTablaProblemas.addRow(fila);
@@ -549,6 +549,89 @@ public class DashboardPanel extends JPanel {
     /** Interfaz funcional: aplica el valor clicado en un grafico al campo correspondiente del filtro. */
     private interface FiltroSetter {
         void aplicar(FiltroDashboard filtro, String valor);
+    }
+
+    /**
+     * Envuelve un ChartPanel en un JLayeredPane con un pequeño boton "↗" en
+     * la esquina superior derecha, que abre ese mismo grafico en una ventana
+     * flotante mas grande (con opcion de pantalla completa).
+     */
+    private JComponent conBotonExpandir(ChartPanel chartPanel, String tituloVentana) {
+        JLayeredPane capas = new JLayeredPane();
+        capas.setPreferredSize(TAMANO_CHART);
+        capas.setMinimumSize(TAMANO_CHART);
+        capas.setMaximumSize(TAMANO_CHART);
+
+        chartPanel.setBounds(0, 0, TAMANO_CHART.width, TAMANO_CHART.height);
+        capas.add(chartPanel, JLayeredPane.DEFAULT_LAYER);
+
+        JButton btnExpandir = new JButton("↗");
+        btnExpandir.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        btnExpandir.setMargin(new Insets(0, 0, 0, 0));
+        btnExpandir.setFocusPainted(false);
+        btnExpandir.setBackground(Color.WHITE);
+        btnExpandir.setToolTipText("Ver en ventana grande / pantalla completa");
+        btnExpandir.setBounds(TAMANO_CHART.width - 24, 3, 20, 18);
+        btnExpandir.addActionListener(e -> mostrarGraficoFlotante(chartPanel.getChart(), tituloVentana));
+        capas.add(btnExpandir, JLayeredPane.PALETTE_LAYER);
+
+        return capas;
+    }
+
+    /**
+     * Abre una ventana (JDialog no modal) mostrando una copia mas grande del
+     * grafico indicado, con un boton para alternar a pantalla completa
+     * (ocupa toda la pantalla, sin bordes) y volver al tamaño normal.
+     * Reutiliza el mismo objeto JFreeChart, asi que siempre refleja los
+     * datos actuales del dashboard en el momento en que se abrio.
+     */
+    private void mostrarGraficoFlotante(JFreeChart chart, String titulo) {
+        ChartPanel panelGrande = new ChartPanel(chart);
+        panelGrande.setPreferredSize(new Dimension(750, 520));
+        panelGrande.setMouseWheelEnabled(true);
+
+        Window ventanaPadre = SwingUtilities.getWindowAncestor(this);
+        JDialog dialogo = new JDialog(ventanaPadre, titulo, Dialog.ModalityType.MODELESS);
+        dialogo.setLayout(new BorderLayout());
+
+        JButton btnPantallaCompleta = ViewUtils.botonSecundario("Pantalla completa");
+        boolean[] enPantallaCompleta = {false};
+        Rectangle[] bordesPrevios = {null};
+
+        btnPantallaCompleta.addActionListener(e -> {
+            if (!enPantallaCompleta[0]) {
+                bordesPrevios[0] = dialogo.getBounds();
+                dialogo.dispose();
+                dialogo.setUndecorated(true);
+                Rectangle pantalla = GraphicsEnvironment.getLocalGraphicsEnvironment()
+                    .getDefaultScreenDevice().getDefaultConfiguration().getBounds();
+                dialogo.setBounds(pantalla);
+                dialogo.setVisible(true);
+                btnPantallaCompleta.setText("Salir de pantalla completa");
+            } else {
+                dialogo.dispose();
+                dialogo.setUndecorated(false);
+                dialogo.setBounds(bordesPrevios[0] != null ? bordesPrevios[0] : new Rectangle(100, 100, 900, 650));
+                dialogo.setVisible(true);
+                btnPantallaCompleta.setText("Pantalla completa");
+            }
+            enPantallaCompleta[0] = !enPantallaCompleta[0];
+        });
+
+        JButton btnCerrar = ViewUtils.botonSecundario("Cerrar");
+        btnCerrar.addActionListener(e -> dialogo.dispose());
+
+        JPanel pTop = ViewUtils.panelFondo();
+        pTop.setLayout(new FlowLayout(FlowLayout.RIGHT, 8, 6));
+        pTop.add(btnPantallaCompleta);
+        pTop.add(btnCerrar);
+
+        dialogo.add(pTop, BorderLayout.NORTH);
+        dialogo.add(panelGrande, BorderLayout.CENTER);
+        dialogo.pack();
+        dialogo.setSize(900, 650);
+        dialogo.setLocationRelativeTo(this);
+        dialogo.setVisible(true);
     }
 
     /** Registra un ChartMouseListener que aplica cross-filter al hacer clic en una barra o seccion. */
