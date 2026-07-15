@@ -204,6 +204,25 @@ public class PedidoController {
      */
     public String asignarRecursos(int idPedido, int idConductor, int idVehiculo)
             throws SQLException {
+        return asignarRecursos(idPedido, idConductor, idVehiculo, true);
+    }
+
+    /**
+     * Igual que asignarRecursos(idPedido, idConductor, idVehiculo), pero permite
+     * indicar si esta es la ULTIMA asignacion de una tanda de varias (parametro
+     * actualizarEstado). Esto es necesario cuando el admin quiere asignar mas de
+     * un conductor/vehiculo al mismo pedido: si cada asignacion cambiara el
+     * estado a "Por entregar" de inmediato, las siguientes fallarian porque el
+     * pedido ya no estaria en "Aprobado". Por eso:
+     *   - actualizarEstado = false -> registra la asignacion pero deja el pedido
+     *     en "Aprobado" para poder seguir asignando mas recursos.
+     *   - actualizarEstado = true  -> registra la asignacion y recien ahi cambia
+     *     el pedido a "Por entregar" (se usa en la ultima asignacion de la tanda).
+     *
+     * @return null si la asignacion fue exitosa, o mensaje de error
+     */
+    public String asignarRecursos(int idPedido, int idConductor, int idVehiculo,
+                                  boolean actualizarEstado) throws SQLException {
         PedidoGestion pedido = pedidoDAO.buscarPorId(idPedido);
         if (pedido == null) return "Pedido no encontrado.";
 
@@ -227,15 +246,54 @@ public class PedidoController {
         pedidoDAO.asignarConductor(new PedidoConductor(0, idPedido, idConductor));
         pedidoDAO.asignarVehiculo(new PedidoVehiculo(0, idPedido, idVehiculo));
 
-        // Actualizar estados del pedido, conductor y vehiculo
-        pedidoDAO.actualizarEstado(idPedido, PedidoGestion.ESTADO_POR_ENTREGAR);
+        // El conductor y vehiculo quedan ocupados de inmediato en cualquier caso
         conductorDAO.actualizarDisponibilidad(idConductor, Conductor.DISP_OCUPADO);
         vehiculoDAO.actualizarEstado(idVehiculo, Vehiculo.ESTADO_EN_RUTA);
+
+        // El estado del pedido solo se actualiza cuando se indica explicitamente
+        // (es decir, en la ultima asignacion de la tanda)
+        if (actualizarEstado)
+            pedidoDAO.actualizarEstado(idPedido, PedidoGestion.ESTADO_POR_ENTREGAR);
 
         return null;
     }
 
-    // ── Admin: marcar como entregado ──────────────────────────────────────────
+    /**
+     * Revierte una asignacion de conductor/vehiculo ya registrada: elimina las
+     * filas en Pedido_Conductor y Pedido_Vehiculo, y regresa al conductor y al
+     * vehiculo a "Disponible". El estado del pedido NO se toca aqui, ya que
+     * mientras se esta haciendo una tanda de varias asignaciones el pedido se
+     * mantiene en "Aprobado" hasta la ultima (ver asignarRecursos con el
+     * parametro actualizarEstado).
+     *
+     * Se usa cuando el admin cancela a mitad de una tanda de varias
+     * asignaciones, para que no quede ningun cambio a medias: todo o nada.
+     */
+    public void revertirAsignacion(int idPedido, int idConductor, int idVehiculo) throws SQLException {
+        pedidoDAO.eliminarAsignacionConductor(idPedido, idConductor);
+        pedidoDAO.eliminarAsignacionVehiculo(idPedido, idVehiculo);
+        conductorDAO.actualizarDisponibilidad(idConductor, Conductor.DISP_DISPONIBLE);
+        vehiculoDAO.actualizarEstado(idVehiculo, Vehiculo.ESTADO_DISPONIBLE);
+    }
+
+    /**
+     * Confirma una tanda de varias asignaciones ya registradas con
+     * asignarRecursos(..., false): recien aqui se cambia el pedido de
+     * "Aprobado" a "Por entregar". Se llama solo cuando TODAS las
+     * asignaciones de la tanda se completaron con exito (si el admin
+     * cancela o alguna falla, se usa revertirAsignacion() en su lugar
+     * y el pedido se mantiene en "Aprobado" sin necesidad de llamar esto).
+     *
+     * @return null si se confirmo correctamente, o mensaje de error
+     */
+    public String confirmarAsignaciones(int idPedido) throws SQLException {
+        PedidoGestion p = pedidoDAO.buscarPorId(idPedido);
+        if (p == null) return "Pedido no encontrado.";
+        if (!PedidoGestion.ESTADO_APROBADO.equals(p.getEstadoPedido()))
+            return "El pedido ya no esta en estado 'Aprobado'.";
+        pedidoDAO.actualizarEstado(idPedido, PedidoGestion.ESTADO_POR_ENTREGAR);
+        return null;
+    }
 
     /**
      * Marca un pedido como entregado y libera los recursos asignados.
@@ -261,14 +319,14 @@ public class PedidoController {
         // Actualizar el estado del pedido
         pedidoDAO.actualizarEstado(idPedido, PedidoGestion.ESTADO_ENTREGADO);
 
-        // Liberar el conductor asignado a este pedido
-        PedidoConductor pc = pedidoDAO.obtenerConductorDePedido(idPedido);
-        if (pc != null)
+        // Liberar todos los conductores asignados a este pedido
+        List<PedidoConductor> conductoresAsignados = pedidoDAO.obtenerConductoresDePedido(idPedido);
+        for (PedidoConductor pc : conductoresAsignados)
             conductorDAO.actualizarDisponibilidad(pc.getIdConductor(), Conductor.DISP_DISPONIBLE);
 
-        // Liberar el vehiculo asignado a este pedido
-        PedidoVehiculo pv = pedidoDAO.obtenerVehiculoDePedido(idPedido);
-        if (pv != null)
+        // Liberar todos los vehiculos asignados a este pedido
+        List<PedidoVehiculo> vehiculosAsignados = pedidoDAO.obtenerVehiculosDePedido(idPedido);
+        for (PedidoVehiculo pv : vehiculosAsignados)
             vehiculoDAO.actualizarEstado(pv.getIdVehiculo(), Vehiculo.ESTADO_DISPONIBLE);
 
         return null;
@@ -310,6 +368,16 @@ public class PedidoController {
 
         programarVerificacionCalificacion(idPedido);
         return null;
+    }
+
+    /**
+     * Construye la URL completa del formulario de calificacion para un
+     * pedido especifico, con su ID como parametro. Usada por la vista para
+     * ofrecer formas adicionales de acceso al formulario (link, QR, codigo
+     * de barras), complementando el auto-redirect que ya hace calificarPedido().
+     */
+    public String obtenerUrlCalificacion(int idPedido) {
+        return URL_CALIFICACION_BASE + idPedido;
     }
 
     /**

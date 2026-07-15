@@ -410,6 +410,9 @@ public class ClienteFrame extends JFrame {
             if (error != null) {
                 ViewUtils.mostrarError(this, error);
             } else {
+                // Extra: ademas del auto-redirect ya hecho por calificarPedido(),
+                // mostramos un dialogo con formas adicionales de acceder al formulario.
+                new CalificacionDialog(this, pedidoCtrl.obtenerUrlCalificacion(idPedido)).setVisible(true);
                 ViewUtils.mostrarExito(this, "Gracias por tu calificacion.");
                 cargarPedidos(); // actualizar tabla para reflejar el nuevo estado
             }

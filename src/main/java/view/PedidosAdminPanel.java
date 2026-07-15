@@ -27,6 +27,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.sql.Date;
 import java.sql.Time;
+import java.util.ArrayList;
 import java.util.List;
 
 public class PedidosAdminPanel extends JPanel {
@@ -225,51 +226,152 @@ public class PedidosAdminPanel extends JPanel {
     }
 
     /**
-     * Muestra combos con conductores y vehiculos disponibles para asignar
-     * al pedido seleccionado. El controlador valida que el pedido este "Aprobado".
+     * Pregunta primero cuantas asignaciones (parejas conductor/vehiculo) se
+     * quieren hacer para el pedido seleccionado, valida que haya suficientes
+     * conductores y vehiculos disponibles para cubrir esa cantidad, y luego
+     * pide los datos de cada asignacion una por una ("Asignacion 1", "Asignacion 2", ...).
+     * En cada paso se descartan de los combos los conductores/vehiculos ya
+     * elegidos en asignaciones previas de esta misma tanda, para no repetirlos.
+     * El controlador valida que el pedido este "Aprobado".
      */
     private void asignarRecursos() {
         int idPedido = getIdPedidoSeleccionado();
         if (idPedido < 0) return;
 
         try {
-            List<Conductor> conductores = pedidoCtrl.listarConductoresDisponibles();
-            List<Vehiculo>  vehiculos   = pedidoCtrl.listarVehiculosDisponibles();
+            List<Conductor> conductoresDisp = pedidoCtrl.listarConductoresDisponibles();
+            List<Vehiculo>  vehiculosDisp   = pedidoCtrl.listarVehiculosDisponibles();
 
-            if (conductores.isEmpty()) {
+            if (conductoresDisp.isEmpty()) {
                 ViewUtils.mostrarError(this, "No hay conductores disponibles.");
                 return;
             }
-            if (vehiculos.isEmpty()) {
+            if (vehiculosDisp.isEmpty()) {
                 ViewUtils.mostrarError(this, "No hay vehiculos disponibles.");
                 return;
             }
 
-            JComboBox<Conductor> cmbCond = new JComboBox<>(conductores.toArray(new Conductor[0]));
-            JComboBox<Vehiculo>  cmbVehi = new JComboBox<>(vehiculos.toArray(new Vehiculo[0]));
-            cmbCond.setFont(ViewUtils.FUENTE_NORMAL);
-            cmbVehi.setFont(ViewUtils.FUENTE_NORMAL);
+            int maxAsignaciones = Math.min(conductoresDisp.size(), vehiculosDisp.size());
 
-            JPanel dlg = ViewUtils.panelFondo();
-            dlg.setLayout(new GridLayout(2, 2, 8, 8));
-            dlg.add(ViewUtils.label("Conductor:")); dlg.add(cmbCond);
-            dlg.add(ViewUtils.label("Vehiculo:"));  dlg.add(cmbVehi);
+            // ── Paso 1: preguntar cuantas asignaciones se quieren hacer ───────────
+            JSpinner spnCantidad = new JSpinner(new SpinnerNumberModel(1, 1, maxAsignaciones, 1));
+            spnCantidad.setFont(ViewUtils.FUENTE_NORMAL);
 
-            int result = JOptionPane.showConfirmDialog(this, dlg,
+            JPanel dlgCantidad = ViewUtils.panelFondo();
+            dlgCantidad.setLayout(new GridLayout(2, 2, 8, 8));
+            dlgCantidad.add(ViewUtils.label("Cuantas asignaciones deseas hacer:"));
+            dlgCantidad.add(spnCantidad);
+            dlgCantidad.add(ViewUtils.label("Disponibles:"));
+            dlgCantidad.add(ViewUtils.label(
+                conductoresDisp.size() + " conductor(es), " + vehiculosDisp.size() + " vehiculo(s)"));
+
+            int resCantidad = JOptionPane.showConfirmDialog(this, dlgCantidad,
                 "Asignar recursos — Pedido #" + idPedido,
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-            if (result != JOptionPane.OK_OPTION) return;
+            if (resCantidad != JOptionPane.OK_OPTION) return;
 
-            Conductor conductor = (Conductor) cmbCond.getSelectedItem();
-            Vehiculo  vehiculo  = (Vehiculo)  cmbVehi.getSelectedItem();
+            int cantidad = (int) spnCantidad.getValue();
 
-            String error = pedidoCtrl.asignarRecursos(
-                idPedido, conductor.getIdConductor(), vehiculo.getIdVehiculo());
-            if (error != null) ViewUtils.mostrarError(this, error);
-            else {
-                ViewUtils.mostrarExito(this, "Recursos asignados. Pedido en estado 'Por entregar'.");
-                cargarPedidos();
+            // No deberia ocurrir porque el spinner ya limita el maximo, pero se
+            // valida igual por seguridad ante datos que hayan cambiado.
+            if (cantidad > conductoresDisp.size() || cantidad > vehiculosDisp.size()) {
+                ViewUtils.mostrarError(this, "No hay suficientes conductores y/o vehiculos "
+                    + "disponibles para " + cantidad + " asignacion(es).");
+                return;
             }
+
+            // Listas de trabajo de las que se van descartando los ya asignados
+            List<Conductor> conductoresRestantes = new ArrayList<>(conductoresDisp);
+            List<Vehiculo>  vehiculosRestantes   = new ArrayList<>(vehiculosDisp);
+
+            // Registro de lo ya asignado en esta tanda, para poder revertirlo
+            // completo si el admin cancela o si algo falla a mitad de camino
+            // (todo o nada: o se completan todas las asignaciones, o ninguna).
+            List<Conductor> conductoresAsignados = new ArrayList<>();
+            List<Vehiculo>  vehiculosAsignados   = new ArrayList<>();
+
+            boolean cancelado = false;
+            int realizadas = 0;
+            for (int i = 1; i <= cantidad; i++) {
+                if (conductoresRestantes.isEmpty() || vehiculosRestantes.isEmpty()) {
+                    ViewUtils.mostrarError(this, "Ya no hay conductores y/o vehiculos "
+                        + "disponibles para continuar con la asignacion " + i + ". "
+                        + "Se cancelara toda la operacion.");
+                    cancelado = true;
+                    break;
+                }
+
+                JComboBox<Conductor> cmbCond = new JComboBox<>(conductoresRestantes.toArray(new Conductor[0]));
+                JComboBox<Vehiculo>  cmbVehi = new JComboBox<>(vehiculosRestantes.toArray(new Vehiculo[0]));
+                cmbCond.setFont(ViewUtils.FUENTE_NORMAL);
+                cmbVehi.setFont(ViewUtils.FUENTE_NORMAL);
+
+                JPanel dlg = ViewUtils.panelFondo();
+                dlg.setLayout(new GridLayout(2, 2, 8, 8));
+                dlg.add(ViewUtils.label("Conductor:")); dlg.add(cmbCond);
+                dlg.add(ViewUtils.label("Vehiculo:"));  dlg.add(cmbVehi);
+
+                int result = JOptionPane.showConfirmDialog(this, dlg,
+                    "Asignacion " + i + " de " + cantidad + " — Pedido #" + idPedido,
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                if (result != JOptionPane.OK_OPTION) {
+                    cancelado = true;
+                    break;
+                }
+
+                Conductor conductor = (Conductor) cmbCond.getSelectedItem();
+                Vehiculo  vehiculo  = (Vehiculo)  cmbVehi.getSelectedItem();
+
+                // Mientras se hace la tanda, ninguna asignacion cambia el estado
+                // del pedido todavia; recien se actualiza a "Por entregar" al
+                // final, una vez confirmado que se completaron todas.
+                String error = pedidoCtrl.asignarRecursos(
+                    idPedido, conductor.getIdConductor(), vehiculo.getIdVehiculo(), false);
+                if (error != null) {
+                    ViewUtils.mostrarError(this, "Asignacion " + i + ": " + error
+                        + " Se cancelara toda la operacion.");
+                    cancelado = true;
+                    break;
+                }
+
+                // Descartar el conductor y vehiculo ya usados para las siguientes asignaciones
+                conductoresRestantes.remove(conductor);
+                vehiculosRestantes.remove(vehiculo);
+                conductoresAsignados.add(conductor);
+                vehiculosAsignados.add(vehiculo);
+                realizadas++;
+            }
+
+            if (cancelado) {
+                // Revertir TODO lo que ya se habia registrado en esta tanda:
+                // el pedido no habia cambiado de estado todavia (sigue "Aprobado"),
+                // asi que solo hace falta deshacer las asignaciones ya guardadas.
+                for (int j = 0; j < conductoresAsignados.size(); j++) {
+                    pedidoCtrl.revertirAsignacion(idPedido,
+                        conductoresAsignados.get(j).getIdConductor(),
+                        vehiculosAsignados.get(j).getIdVehiculo());
+                }
+                if (realizadas > 0) {
+                    ViewUtils.mostrarError(this, "Se cancelo la operacion. Ningun cambio fue "
+                        + "aplicado: el pedido se mantiene en 'Aprobado' y los conductores/vehiculos "
+                        + "quedaron nuevamente disponibles.");
+                } else {
+                    ViewUtils.mostrarError(this, "Se cancelo la operacion. El pedido se mantiene en 'Aprobado'.");
+                }
+                cargarPedidos();
+                return;
+            }
+
+            // Se completaron todas las asignaciones: recien ahora se marca el
+            // pedido como "Por entregar", en una sola actualizacion final.
+            String errorFinal = pedidoCtrl.confirmarAsignaciones(idPedido);
+            if (errorFinal != null) {
+                ViewUtils.mostrarError(this, errorFinal);
+            } else {
+                ViewUtils.mostrarExito(this, realizadas + " asignacion(es) realizada(s). "
+                    + "Pedido en estado 'Por entregar'.");
+            }
+            cargarPedidos();
         } catch (Exception ex) {
             ViewUtils.mostrarError(this, "Error: " + ex.getMessage());
         }

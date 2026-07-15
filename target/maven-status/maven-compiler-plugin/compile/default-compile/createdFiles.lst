@@ -15,6 +15,7 @@ panaderia\model\entities\ProveedorIdentidad.class
 panaderia\model\entities\PedidoGestion.class
 panaderia\controller\DashboardController$DashboardData.class
 panaderia\view\utils\ViewUtils$1.class
+panaderia\view\CalificacionDialog.class
 panaderia\model\entities\UsuarioPerfil.class
 panaderia\controller\DashboardController$FiltroDashboard.class
 panaderia\controller\CarritoController.class

@@ -182,8 +182,25 @@ public class PedidoDAO {
     }
 
     /**
+     * Elimina la asignacion de un conductor a un pedido en Pedido_Conductor.
+     * Se usa para revertir una asignacion ya registrada cuando el admin
+     * cancela una tanda de varias asignaciones a mitad de camino.
+     */
+    public void eliminarAsignacionConductor(int idPedido, int idConductor) throws SQLException {
+        String sql = "DELETE FROM Pedido_Conductor WHERE id_pedido = ? AND id_conductor = ?";
+        try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, idPedido);
+            ps.setInt(2, idConductor);
+            ps.executeUpdate();
+        }
+    }
+
+    /**
      * Obtiene el conductor asignado a un pedido.
      * Se usa al marcar el pedido como entregado para liberar al conductor.
+     * NOTA: si el pedido tiene mas de un conductor asignado, este metodo
+     * solo devuelve el primero; para liberar a TODOS usar
+     * obtenerConductoresDePedido(idPedido).
      * @return PedidoConductor con el ID del conductor, o null si no tiene
      */
     public PedidoConductor obtenerConductorDePedido(int idPedido) throws SQLException {
@@ -203,6 +220,30 @@ public class PedidoDAO {
         return null;
     }
 
+    /**
+     * Obtiene TODOS los conductores asignados a un pedido (puede tener varios
+     * cuando el admin hizo varias asignaciones para el mismo pedido).
+     * Se usa al marcar el pedido como entregado para liberar a todos.
+     * @return lista de PedidoConductor, vacia si no tiene ninguno asignado
+     */
+    public List<PedidoConductor> obtenerConductoresDePedido(int idPedido) throws SQLException {
+        List<PedidoConductor> lista = new ArrayList<>();
+        String sql = "SELECT * FROM Pedido_Conductor WHERE id_pedido = ?";
+        try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, idPedido);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(new PedidoConductor(
+                        rs.getInt("num_asig_cond"),
+                        rs.getInt("id_pedido"),
+                        rs.getInt("id_conductor")
+                    ));
+                }
+            }
+        }
+        return lista;
+    }
+
     // ── Asignacion de vehiculo ────────────────────────────────────────────────
 
     /**
@@ -219,8 +260,25 @@ public class PedidoDAO {
     }
 
     /**
+     * Elimina la asignacion de un vehiculo a un pedido en Pedido_Vehiculo.
+     * Se usa para revertir una asignacion ya registrada cuando el admin
+     * cancela una tanda de varias asignaciones a mitad de camino.
+     */
+    public void eliminarAsignacionVehiculo(int idPedido, int idVehiculo) throws SQLException {
+        String sql = "DELETE FROM Pedido_Vehiculo WHERE id_pedido = ? AND id_vehiculo = ?";
+        try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, idPedido);
+            ps.setInt(2, idVehiculo);
+            ps.executeUpdate();
+        }
+    }
+
+    /**
      * Obtiene el vehiculo asignado a un pedido.
      * Se usa al marcar el pedido como entregado para liberar el vehiculo.
+     * NOTA: si el pedido tiene mas de un vehiculo asignado, este metodo
+     * solo devuelve el primero; para liberar a TODOS usar
+     * obtenerVehiculosDePedido(idPedido).
      * @return PedidoVehiculo con el ID del vehiculo, o null si no tiene
      */
     public PedidoVehiculo obtenerVehiculoDePedido(int idPedido) throws SQLException {
@@ -238,6 +296,30 @@ public class PedidoDAO {
             }
         }
         return null;
+    }
+
+    /**
+     * Obtiene TODOS los vehiculos asignados a un pedido (puede tener varios
+     * cuando el admin hizo varias asignaciones para el mismo pedido).
+     * Se usa al marcar el pedido como entregado para liberar a todos.
+     * @return lista de PedidoVehiculo, vacia si no tiene ninguno asignado
+     */
+    public List<PedidoVehiculo> obtenerVehiculosDePedido(int idPedido) throws SQLException {
+        List<PedidoVehiculo> lista = new ArrayList<>();
+        String sql = "SELECT * FROM Pedido_Vehiculo WHERE id_pedido = ?";
+        try (PreparedStatement ps = ConnectionManager.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, idPedido);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(new PedidoVehiculo(
+                        rs.getInt("num_asig_vehi"),
+                        rs.getInt("id_pedido"),
+                        rs.getInt("id_vehiculo")
+                    ));
+                }
+            }
+        }
+        return lista;
     }
 
     /** Convierte una fila del ResultSet en un objeto PedidoGestion con datos del cliente. */
