@@ -7,6 +7,8 @@ package panaderia.view;
  *
  * Funcionalidades:
  *   - Tabla con todos los conductores y su disponibilidad actual.
+ *     Se puede ordenar por cualquier columna (ascendente/descendente)
+ *     haciendo clic en su encabezado.
  *   - Boton para agregar un nuevo conductor (siempre inicia como "Disponible").
  *   - Boton para editar datos personales de un conductor existente.
  *   - Boton para eliminar un conductor.
@@ -54,9 +56,18 @@ public class ConductoresPanel extends JPanel {
         String[] cols = {"ID", "Nombre", "Apellido", "Apellido 2", "Telefono", "Disponibilidad"};
         modelo = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
+            // Devuelve el tipo real de cada columna (segun el valor de la fila 0)
+            // para que el ordenamiento de la tabla sea numerico y no alfabetico
+            // en columnas como el ID.
+            @Override public Class<?> getColumnClass(int columnIndex) {
+                if (getRowCount() == 0) return Object.class;
+                Object valor = getValueAt(0, columnIndex);
+                return valor != null ? valor.getClass() : Object.class;
+            }
         };
         tabla = new JTable(modelo);
         ViewUtils.estilizarTabla(tabla);
+        tabla.setAutoCreateRowSorter(true); // ordenar asc/desc con clic en el encabezado
         tabla.getColumnModel().getColumn(0).setMaxWidth(40);
         add(new JScrollPane(tabla), BorderLayout.CENTER);
 
@@ -155,8 +166,9 @@ public class ConductoresPanel extends JPanel {
 
     /** Obtiene el conductor de la fila seleccionada y abre el dialogo de edicion. */
     private void editarConductor() {
-        int fila = tabla.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un conductor."); return; }
+        int filaVista = tabla.getSelectedRow();
+        if (filaVista < 0) { ViewUtils.mostrarError(this, "Selecciona un conductor."); return; }
+        int fila = tabla.convertRowIndexToModel(filaVista); // traducir fila visible (ordenada) a fila real del modelo
         Conductor c = new Conductor(
             (int)    modelo.getValueAt(fila, 0),
             (String) modelo.getValueAt(fila, 1),
@@ -170,8 +182,9 @@ public class ConductoresPanel extends JPanel {
 
     /** Elimina el conductor seleccionado tras confirmacion del admin. */
     private void eliminarConductor() {
-        int fila = tabla.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un conductor."); return; }
+        int filaVista = tabla.getSelectedRow();
+        if (filaVista < 0) { ViewUtils.mostrarError(this, "Selecciona un conductor."); return; }
+        int fila = tabla.convertRowIndexToModel(filaVista);
         if (!ViewUtils.confirmar(this, "¿Eliminar este conductor?")) return;
         try {
             ctrl.eliminarConductor((int) modelo.getValueAt(fila, 0));
@@ -186,8 +199,9 @@ public class ConductoresPanel extends JPanel {
      * El controlador bloquea el cambio si el conductor esta "Ocupado" en una entrega.
      */
     private void cambiarDisponibilidad(String disponibilidad) {
-        int fila = tabla.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un conductor."); return; }
+        int filaVista = tabla.getSelectedRow();
+        if (filaVista < 0) { ViewUtils.mostrarError(this, "Selecciona un conductor."); return; }
+        int fila = tabla.convertRowIndexToModel(filaVista);
         try {
             String error = ctrl.cambiarDisponibilidadConductor(
                 (int) modelo.getValueAt(fila, 0), disponibilidad);

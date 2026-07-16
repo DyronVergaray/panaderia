@@ -48,6 +48,8 @@ import panaderia.view.utils.ViewUtils;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.Desktop;
+import java.io.File;
 import java.sql.SQLException;
 import java.util.Calendar;
 import java.util.Date;
@@ -104,6 +106,8 @@ public class DashboardPanel extends JPanel {
     private DefaultTableModel modeloTablaProblemas;
 
     private static final String TODOS = "Todos";
+    private static final String RUTA_POWER_BI =
+        "C:\\Users\\tilac\\OneDrive\\Documentos\\Panaderia_Reseñas.pbix";
     private static final String[] MESES = {
         "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
         "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
@@ -143,6 +147,26 @@ public class DashboardPanel extends JPanel {
         return encabezado;
     }
 
+    /**
+     * Abre el archivo de Power BI (.pbix) con la aplicacion asociada
+     * del sistema operativo (normalmente Power BI Desktop).
+     */
+    private void abrirPowerBi() {
+        try {
+            File archivo = new File(RUTA_POWER_BI);
+            if (!archivo.exists()) {
+                ViewUtils.mostrarError(this, "No se encontro el archivo de Power BI en:\n" + RUTA_POWER_BI);
+                return;
+            }
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN))
+                Desktop.getDesktop().open(archivo);
+            else
+                ViewUtils.mostrarError(this, "Esta funcion no esta soportada en este sistema.");
+        } catch (Exception ex) {
+            ViewUtils.mostrarError(this, "Error al abrir el archivo de Power BI: " + ex.getMessage());
+        }
+    }
+
     private JPanel construirFilaFiltroFecha() {
         JPanel panel = ViewUtils.panelFondo();
         panel.setLayout(new FlowLayout(FlowLayout.LEFT, 8, 6));
@@ -171,6 +195,10 @@ public class DashboardPanel extends JPanel {
         JButton btnRefrescar = ViewUtils.botonSecundario("Refrescar");
         btnRefrescar.addActionListener(e -> cargarDesdeBD(fechaDesdeActual, fechaHastaActual));
         panel.add(btnRefrescar);
+
+        JButton btnAbrirPowerBi = ViewUtils.botonSecundario("Abrir PowerBi");
+        btnAbrirPowerBi.addActionListener(e -> abrirPowerBi());
+        panel.add(btnAbrirPowerBi);
 
         labelCargando = ViewUtils.label("");
         panel.add(labelCargando);
@@ -455,7 +483,7 @@ public class DashboardPanel extends JPanel {
         panelKpis.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
 
         panelGraficos = ViewUtils.panelFondo();
-        panelGraficos.setLayout(new java.awt.FlowLayout(FlowLayout.LEFT, 10, 10));
+        panelGraficos.setLayout(new GridLayout(0, 2, 10, 10));
         panelGraficos.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         modeloTablaProblemas = new DefaultTableModel(

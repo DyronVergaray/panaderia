@@ -7,6 +7,8 @@ package panaderia.view;
  *
  * Funcionalidades:
  *   - Tabla con todos los productos del catalogo (nombre, descripcion, precio).
+ *     Se puede ordenar por cualquier columna (ascendente/descendente)
+ *     haciendo clic en su encabezado.
  *   - Boton "Agregar producto": abre formulario para crear un nuevo producto.
  *   - Boton "Editar": permite modificar nombre, descripcion y precio.
  *   - Boton "Eliminar": elimina el producto seleccionado tras confirmacion.
@@ -49,9 +51,15 @@ public class ProductosPanel extends JPanel {
         String[] cols = {"ID", "Nombre", "Descripcion", "Precio (S/)"};
         modelo = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
+            @Override public Class<?> getColumnClass(int columnIndex) {
+                if (getRowCount() == 0) return Object.class;
+                Object valor = getValueAt(0, columnIndex);
+                return valor != null ? valor.getClass() : Object.class;
+            }
         };
         tabla = new JTable(modelo);
         ViewUtils.estilizarTabla(tabla);
+        tabla.setAutoCreateRowSorter(true); // ordenar asc/desc con clic en el encabezado
         tabla.getColumnModel().getColumn(0).setMaxWidth(40);
         tabla.getColumnModel().getColumn(1).setPreferredWidth(180);
         tabla.getColumnModel().getColumn(2).setPreferredWidth(260);
@@ -150,8 +158,9 @@ public class ProductosPanel extends JPanel {
 
     /** Obtiene el producto de la fila seleccionada y abre el dialogo de edicion. */
     private void editarProducto() {
-        int fila = tabla.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un producto."); return; }
+        int filaVista = tabla.getSelectedRow();
+        if (filaVista < 0) { ViewUtils.mostrarError(this, "Selecciona un producto."); return; }
+        int fila = tabla.convertRowIndexToModel(filaVista);
         Producto p = new Producto(
             (int)    modelo.getValueAt(fila, 0),
             (String) modelo.getValueAt(fila, 1),
@@ -163,8 +172,9 @@ public class ProductosPanel extends JPanel {
 
     /** Elimina el producto seleccionado tras confirmacion del admin. */
     private void eliminarProducto() {
-        int fila = tabla.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un producto."); return; }
+        int filaVista = tabla.getSelectedRow();
+        if (filaVista < 0) { ViewUtils.mostrarError(this, "Selecciona un producto."); return; }
+        int fila = tabla.convertRowIndexToModel(filaVista);
         if (!ViewUtils.confirmar(this, "¿Eliminar este producto?")) return;
         try {
             ctrl.eliminarProducto((int) modelo.getValueAt(fila, 0));

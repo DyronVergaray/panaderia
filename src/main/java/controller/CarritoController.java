@@ -5,7 +5,9 @@ package panaderia.controller;
  * ----------------------
  * Controlador de la capa de negocio para el carrito de compras del cliente.
  * Se encarga de:
- *   - Obtener el carrito activo del cliente.
+ *   - Obtener el carrito activo del cliente (y crearlo automaticamente si
+ *     por alguna razon no existe, por ejemplo clientes insertados
+ *     directamente por SQL sin pasar por el registro de la aplicacion).
  *   - Listar los items del carrito y los productos del catalogo.
  *   - Agregar productos al carrito con validaciones (cantidad > 0, producto existe).
  *   - Eliminar items del carrito.
@@ -31,10 +33,19 @@ public class CarritoController {
 
     /**
      * Obtiene el carrito en estado "activo" del cliente.
-     * @return Carrito activo, o null si el cliente no tiene uno
+     * Si el cliente no tiene ninguno (por ejemplo porque fue insertado
+     * directamente en SQL Server sin pasar por registrarCliente()), se le
+     * crea uno automaticamente en este momento, de forma transparente.
+     * @return Carrito activo (nunca null)
      */
     public Carrito obtenerCarritoActivo(int idCliente) throws SQLException {
-        return carritoDAO.obtenerActivoPorCliente(idCliente);
+        Carrito carrito = carritoDAO.obtenerActivoPorCliente(idCliente);
+        if (carrito == null) {
+            // Auto-reparacion: el cliente no tenia carrito activo, se crea uno ahora
+            int idNuevoCarrito = carritoDAO.crear(idCliente);
+            carrito = carritoDAO.obtenerPorId(idNuevoCarrito);
+        }
+        return carrito;
     }
 
     /**

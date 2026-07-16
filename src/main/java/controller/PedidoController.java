@@ -22,6 +22,7 @@ import panaderia.model.dao.ConductorDAO;
 import panaderia.model.dao.EncuestaMongoDAO;
 import panaderia.model.dao.MateriaPrimaDAO;
 import panaderia.model.dao.PedidoDAO;
+import panaderia.model.dao.UsuarioDAO;
 import panaderia.model.dao.VehiculoDAO;
 import panaderia.model.entities.*;
 import java.awt.Desktop;
@@ -58,6 +59,7 @@ public class PedidoController {
     private final VehiculoDAO      vehiculoDAO  = new VehiculoDAO();
     private final MateriaPrimaDAO  materiaDAO   = new MateriaPrimaDAO();
     private final EncuestaMongoDAO encuestaDAO  = new EncuestaMongoDAO();
+    private final UsuarioDAO       usuarioDAO   = new UsuarioDAO();
 
     // ── Consultas ─────────────────────────────────────────────────────────────
 
@@ -79,6 +81,17 @@ public class PedidoController {
     /** Busca un pedido por su ID incluyendo datos del cliente. */
     public PedidoGestion buscarPorId(int id) throws SQLException {
         return pedidoDAO.buscarPorId(id);
+    }
+
+    /**
+     * Obtiene los datos completos del usuario (cliente) dueño de un pedido.
+     * Se usa en el panel de admin para mostrar email, telefono y direccion.
+     * @return UsuarioPerfil del cliente, o null si el pedido o el cliente no existen
+     */
+    public UsuarioPerfil obtenerUsuarioDePedido(int idPedido) throws SQLException {
+        PedidoGestion p = pedidoDAO.buscarPorId(idPedido);
+        if (p == null) return null;
+        return usuarioDAO.buscarPorId(p.getIdCliente());
     }
 
     // ── Verificacion de estado final ──────────────────────────────────────────

@@ -37,9 +37,12 @@ public class PedidosAdminPanel extends JPanel {
 
     private JTable            tablaPedidos;
     private DefaultTableModel modeloPedidos;
+    private javax.swing.table.TableRowSorter<DefaultTableModel> sorterPedidos;
     private JComboBox<String> cmbFiltro;
+    private JComboBox<String> cmbOrden;
     private JButton           btnRefrescar, btnAprobar, btnRechazar,
-                              btnAsignarRecursos, btnMarcarEntregado, btnVerPlaneacion;
+                              btnAsignarRecursos, btnMarcarEntregado, btnVerPlaneacion,
+                              btnInfoUsuario;
 
     public PedidosAdminPanel() {
         initComponents();
@@ -70,6 +73,12 @@ public class PedidosAdminPanel extends JPanel {
         cmbFiltro.setFont(ViewUtils.FUENTE_NORMAL);
         pTop.add(cmbFiltro);
 
+        // ComboBox de orden: por ID o alfabetico por cliente
+        pTop.add(ViewUtils.label("  Orden:"));
+        cmbOrden = new JComboBox<>(new String[]{"Por ID", "Alfabetico (Cliente)"});
+        cmbOrden.setFont(ViewUtils.FUENTE_NORMAL);
+        pTop.add(cmbOrden);
+
         btnRefrescar = ViewUtils.botonSecundario("Refrescar");
         pTop.add(btnRefrescar);
         add(pTop, BorderLayout.NORTH);
@@ -78,9 +87,28 @@ public class PedidosAdminPanel extends JPanel {
         String[] cols = {"#", "Cliente", "Fecha pedido", "Fecha entrega", "Hora", "Tiempo", "Estado"};
         modeloPedidos = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
+            // Solo la columna ID (0) necesita su tipo real para ordenar numericamente.
+            // Las demas quedan en Object.class: si se detecta el tipo real de "Hora"
+            // (java.sql.Time, que hereda de java.util.Date), Swing usa el renderer
+            // de fechas y muestra la fecha interna de Time (siempre 1 ene. 1970),
+            // ignorando que solo la hora es un dato valido.
+            @Override public Class<?> getColumnClass(int columnIndex) {
+                if (columnIndex == 0 && getRowCount() > 0) {
+                    Object valor = getValueAt(0, columnIndex);
+                    if (valor != null) return valor.getClass();
+                }
+                return Object.class;
+            }
         };
         tablaPedidos = new JTable(modeloPedidos);
         ViewUtils.estilizarTabla(tablaPedidos);
+
+        // Sorter controlado por codigo (no por clic en encabezado), para que el
+        // unico punto de entrada al orden sea el ComboBox "Orden" de arriba.
+        sorterPedidos = new javax.swing.table.TableRowSorter<>(modeloPedidos);
+        tablaPedidos.setRowSorter(sorterPedidos);
+        aplicarOrden(); // orden inicial: por ID
+
         tablaPedidos.getColumnModel().getColumn(0).setMaxWidth(50);
         tablaPedidos.getColumnModel().getColumn(1).setPreferredWidth(160);
         tablaPedidos.getColumnModel().getColumn(6).setPreferredWidth(110);
@@ -91,12 +119,14 @@ public class PedidosAdminPanel extends JPanel {
         pBotones.setLayout(new FlowLayout(FlowLayout.RIGHT, 8, 0));
 
         btnVerPlaneacion   = ViewUtils.botonSecundario("Ver planeacion");
+        btnInfoUsuario     = ViewUtils.botonSecundario("Informacion usuario");
         btnRechazar        = ViewUtils.botonPeligro("Rechazar pedido");
         btnAprobar         = ViewUtils.botonExito("Aprobar pedido");
         btnAsignarRecursos = ViewUtils.botonPrimario("Asignar conductor/vehiculo");
         btnMarcarEntregado = ViewUtils.botonExito("Marcar como entregado");
 
         pBotones.add(btnVerPlaneacion);
+        pBotones.add(btnInfoUsuario);
         pBotones.add(btnRechazar);
         pBotones.add(btnAprobar);
         pBotones.add(btnAsignarRecursos);
@@ -105,12 +135,14 @@ public class PedidosAdminPanel extends JPanel {
 
         // ── Listeners ─────────────────────────────────────────────────────────
         cmbFiltro.addActionListener(e -> cargarPedidos());   // refiltrar al cambiar estado
+        cmbOrden.addActionListener(e -> aplicarOrden());     // reordenar al cambiar el orden
         btnRefrescar.addActionListener(e -> cargarPedidos());
         btnAprobar.addActionListener(e -> aprobarPedido());
         btnRechazar.addActionListener(e -> rechazarPedido());
         btnAsignarRecursos.addActionListener(e -> asignarRecursos());
         btnMarcarEntregado.addActionListener(e -> marcarEntregado());
         btnVerPlaneacion.addActionListener(e -> verPlaneacion());
+        btnInfoUsuario.addActionListener(e -> verInfoUsuario());
     }
 
     /**
@@ -142,15 +174,26 @@ public class PedidosAdminPanel extends JPanel {
     }
 
     /**
+     * Aplica el orden elegido en el ComboBox "Orden" sobre el sorter de la tabla:
+     * columna 0 (#) para "Por ID", columna 1 (Cliente) para "Alfabetico".
+     */
+    private void aplicarOrden() {
+        int col = cmbOrden.getSelectedIndex() == 0 ? 0 : 1;
+        sorterPedidos.setSortKeys(List.of(
+            new javax.swing.RowSorter.SortKey(col, javax.swing.SortOrder.ASCENDING)));
+    }
+
+    /**
      * Obtiene el ID del pedido en la fila seleccionada de la tabla.
      * Muestra error y devuelve -1 si no hay ninguna fila seleccionada.
      */
     private int getIdPedidoSeleccionado() {
-        int fila = tablaPedidos.getSelectedRow();
-        if (fila < 0) {
+        int filaVista = tablaPedidos.getSelectedRow();
+        if (filaVista < 0) {
             ViewUtils.mostrarError(this, "Selecciona un pedido.");
             return -1;
         }
+        int fila = tablaPedidos.convertRowIndexToModel(filaVista); // traducir fila visible (ordenada) a fila real del modelo
         return (int) modeloPedidos.getValueAt(fila, 0);
     }
 
@@ -406,5 +449,33 @@ public class PedidosAdminPanel extends JPanel {
         int idPedido = getIdPedidoSeleccionado();
         if (idPedido < 0) return;
         new PlaneacionDialog(SwingUtilities.getWindowAncestor(this), idPedido, adminCtrl);
+    }
+
+    /**
+     * Muestra un dialogo con el email, telefono y direccion del cliente
+     * dueño del pedido seleccionado.
+     */
+    private void verInfoUsuario() {
+        int idPedido = getIdPedidoSeleccionado();
+        if (idPedido < 0) return;
+
+        try {
+            UsuarioPerfil u = pedidoCtrl.obtenerUsuarioDePedido(idPedido);
+            if (u == null) {
+                ViewUtils.mostrarError(this, "No se encontro el usuario de este pedido.");
+                return;
+            }
+
+            String mensaje = "Cliente: " + u.getPrimerNombre() + " " + u.getPrimerApellido() + "\n"
+                            + "Email: " + u.getEmail() + "\n"
+                            + "Telefono: " + u.getTelefono() + "\n"
+                            + "Direccion: " + u.getDireccion();
+
+            JOptionPane.showMessageDialog(this, mensaje,
+                "Informacion del usuario — Pedido #" + idPedido,
+                JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception ex) {
+            ViewUtils.mostrarError(this, "Error al obtener la informacion del usuario: " + ex.getMessage());
+        }
     }
 }

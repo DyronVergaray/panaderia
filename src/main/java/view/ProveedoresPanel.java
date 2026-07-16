@@ -67,9 +67,15 @@ public class ProveedoresPanel extends JPanel {
         String[] cols = {"ID", "Nombre", "Direccion", "RUC"};
         modeloProveedores = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
+            @Override public Class<?> getColumnClass(int columnIndex) {
+                if (getRowCount() == 0) return Object.class;
+                Object valor = getValueAt(0, columnIndex);
+                return valor != null ? valor.getClass() : Object.class;
+            }
         };
         tablaProveedores = new JTable(modeloProveedores);
         ViewUtils.estilizarTabla(tablaProveedores);
+        tablaProveedores.setAutoCreateRowSorter(true); // ordenar asc/desc con clic en el encabezado
         tablaProveedores.getColumnModel().getColumn(0).setMaxWidth(40);
         tablaProveedores.getColumnModel().getColumn(1).setPreferredWidth(200);
         p.add(new JScrollPane(tablaProveedores), BorderLayout.CENTER);
@@ -102,9 +108,15 @@ public class ProveedoresPanel extends JPanel {
                          "Precio", "F. Solicitud", "F. Est. Entrega", "Estado"};
         modeloSolicitudes = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
+            @Override public Class<?> getColumnClass(int columnIndex) {
+                if (getRowCount() == 0) return Object.class;
+                Object valor = getValueAt(0, columnIndex);
+                return valor != null ? valor.getClass() : Object.class;
+            }
         };
         tablaSolicitudes = new JTable(modeloSolicitudes);
         ViewUtils.estilizarTabla(tablaSolicitudes);
+        tablaSolicitudes.setAutoCreateRowSorter(true); // ordenar asc/desc con clic en el encabezado
         tablaSolicitudes.getColumnModel().getColumn(0).setMaxWidth(40);
         tablaSolicitudes.getColumnModel().getColumn(1).setPreferredWidth(150);
         tablaSolicitudes.getColumnModel().getColumn(8).setPreferredWidth(90);
@@ -170,8 +182,9 @@ public class ProveedoresPanel extends JPanel {
      * Para "Recibido" la nueva fecha es opcional pero suma el stock automaticamente.
      */
     private void cambiarEstadoSolicitud(String nuevoEstado) {
-        int fila = tablaSolicitudes.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona una solicitud."); return; }
+        int filaVista = tablaSolicitudes.getSelectedRow();
+        if (filaVista < 0) { ViewUtils.mostrarError(this, "Selecciona una solicitud."); return; }
+        int fila = tablaSolicitudes.convertRowIndexToModel(filaVista); // traducir fila visible (ordenada) a fila real del modelo
 
         int    idSolicitud  = (int)    modeloSolicitudes.getValueAt(fila, 0);
         String estadoActual = (String) modeloSolicitudes.getValueAt(fila, 8);
@@ -268,8 +281,9 @@ public class ProveedoresPanel extends JPanel {
 
     /** Obtiene el proveedor de la fila seleccionada y abre el dialogo de edicion. */
     private void editarProveedor() {
-        int fila = tablaProveedores.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un proveedor."); return; }
+        int filaVista = tablaProveedores.getSelectedRow();
+        if (filaVista < 0) { ViewUtils.mostrarError(this, "Selecciona un proveedor."); return; }
+        int fila = tablaProveedores.convertRowIndexToModel(filaVista); // traducir fila visible (ordenada) a fila real del modelo
         dialogoProveedor(new ProveedorIdentidad(
             (int)    modeloProveedores.getValueAt(fila, 0),
             (String) modeloProveedores.getValueAt(fila, 1),
@@ -280,8 +294,9 @@ public class ProveedoresPanel extends JPanel {
 
     /** Elimina el proveedor seleccionado tras confirmacion. */
     private void eliminarProveedor() {
-        int fila = tablaProveedores.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un proveedor."); return; }
+        int filaVista = tablaProveedores.getSelectedRow();
+        if (filaVista < 0) { ViewUtils.mostrarError(this, "Selecciona un proveedor."); return; }
+        int fila = tablaProveedores.convertRowIndexToModel(filaVista); // traducir fila visible (ordenada) a fila real del modelo
         if (!ViewUtils.confirmar(this, "¿Eliminar este proveedor?")) return;
         try {
             ctrl.eliminarProveedor((int) modeloProveedores.getValueAt(fila, 0));

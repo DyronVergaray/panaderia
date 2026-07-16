@@ -6,7 +6,8 @@ package panaderia.view;
  * Panel de gestion de vehiculos dentro del AdminFrame.
  *
  * Funcionalidades:
- *   - Tabla con todos los vehiculos y su estado actual.
+ *   - Tabla con todos los vehiculos y su estado actual. Se puede ordenar
+ *     por cualquier columna (ascendente/descendente) con clic en su encabezado.
  *   - Boton para agregar un nuevo vehiculo (siempre inicia como "Disponible").
  *   - Boton para editar datos de un vehiculo existente.
  *   - Boton para eliminar un vehiculo.
@@ -53,9 +54,15 @@ public class VehiculosPanel extends JPanel {
         String[] cols = {"ID", "Placa", "Marca", "Modelo", "Cap. Carga (kg)", "Estado"};
         modelo = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
+            @Override public Class<?> getColumnClass(int columnIndex) {
+                if (getRowCount() == 0) return Object.class;
+                Object valor = getValueAt(0, columnIndex);
+                return valor != null ? valor.getClass() : Object.class;
+            }
         };
         tabla = new JTable(modelo);
         ViewUtils.estilizarTabla(tabla);
+        tabla.setAutoCreateRowSorter(true); // ordenar asc/desc con clic en el encabezado
         tabla.getColumnModel().getColumn(0).setMaxWidth(40);
         add(new JScrollPane(tabla), BorderLayout.CENTER);
 
@@ -153,8 +160,9 @@ public class VehiculosPanel extends JPanel {
 
     /** Obtiene el vehiculo de la fila seleccionada y abre el dialogo de edicion. */
     private void editarVehiculo() {
-        int fila = tabla.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un vehiculo."); return; }
+        int filaVista = tabla.getSelectedRow();
+        if (filaVista < 0) { ViewUtils.mostrarError(this, "Selecciona un vehiculo."); return; }
+        int fila = tabla.convertRowIndexToModel(filaVista);
         Vehiculo v = new Vehiculo(
             (int)    modelo.getValueAt(fila, 0),
             (String) modelo.getValueAt(fila, 1),
@@ -168,8 +176,9 @@ public class VehiculosPanel extends JPanel {
 
     /** Elimina el vehiculo seleccionado tras confirmacion del admin. */
     private void eliminarVehiculo() {
-        int fila = tabla.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un vehiculo."); return; }
+        int filaVista = tabla.getSelectedRow();
+        if (filaVista < 0) { ViewUtils.mostrarError(this, "Selecciona un vehiculo."); return; }
+        int fila = tabla.convertRowIndexToModel(filaVista);
         if (!ViewUtils.confirmar(this, "¿Eliminar este vehiculo?")) return;
         try {
             ctrl.eliminarVehiculo((int) modelo.getValueAt(fila, 0));
@@ -184,8 +193,9 @@ public class VehiculosPanel extends JPanel {
      * El controlador bloquea el cambio si el vehiculo esta "En ruta" en una entrega.
      */
     private void cambiarEstado(String estado) {
-        int fila = tabla.getSelectedRow();
-        if (fila < 0) { ViewUtils.mostrarError(this, "Selecciona un vehiculo."); return; }
+        int filaVista = tabla.getSelectedRow();
+        if (filaVista < 0) { ViewUtils.mostrarError(this, "Selecciona un vehiculo."); return; }
+        int fila = tabla.convertRowIndexToModel(filaVista);
         try {
             String error = ctrl.cambiarEstadoVehiculo((int) modelo.getValueAt(fila, 0), estado);
             if (error != null) ViewUtils.mostrarError(this, error);

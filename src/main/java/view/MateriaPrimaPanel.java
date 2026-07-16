@@ -7,6 +7,8 @@ package panaderia.view;
  *
  * Funcionalidades:
  *   - Tabla con todas las materias primas, su medicion base y stock actual.
+ *     Se puede ordenar por cualquier columna (ascendente/descendente)
+ *     haciendo clic en su encabezado.
  *   - Boton "Agregar materia prima": registra una nueva materia con medicion base
  *     y stock inicial. La medicion base determina el grupo (peso o volumen)
  *     que restringe las mediciones usables en solicitudes y planeaciones.
@@ -50,9 +52,15 @@ public class MateriaPrimaPanel extends JPanel {
         String[] cols = {"ID", "Nombre", "Medicion base", "Stock"};
         modeloMateria = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
+            @Override public Class<?> getColumnClass(int columnIndex) {
+                if (getRowCount() == 0) return Object.class;
+                Object valor = getValueAt(0, columnIndex);
+                return valor != null ? valor.getClass() : Object.class;
+            }
         };
         tablaMateria = new JTable(modeloMateria);
         ViewUtils.estilizarTabla(tablaMateria);
+        tablaMateria.setAutoCreateRowSorter(true); // ordenar asc/desc con clic en el encabezado
         tablaMateria.getColumnModel().getColumn(0).setMaxWidth(40);
         tablaMateria.getColumnModel().getColumn(1).setPreferredWidth(200);
         tablaMateria.getColumnModel().getColumn(3).setPreferredWidth(100);
@@ -138,11 +146,12 @@ public class MateriaPrimaPanel extends JPanel {
      * Util para corregir desfases pequeños en el inventario.
      */
     private void dialogoAjuste() {
-        int fila = tablaMateria.getSelectedRow();
-        if (fila < 0) {
+        int filaVista = tablaMateria.getSelectedRow();
+        if (filaVista < 0) {
             ViewUtils.mostrarError(this, "Selecciona una materia prima para ajustar su stock.");
             return;
         }
+        int fila = tablaMateria.convertRowIndexToModel(filaVista);
 
         // Obtener datos de la fila seleccionada para mostrarlos en el dialogo
         int    idMateriaP    = (int)    modeloMateria.getValueAt(fila, 0);
